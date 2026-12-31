@@ -484,6 +484,7 @@ async def sync_caption_description(asset_id: str, body: CaptionSyncRequest):
 # ─── NEW UNIFIED LAYOUT GENERATOR ────────────────────────────────────────────
 
 from album_generator import generate_album, recalculate_from_items
+from curation import curate_photos
 
 # In-memory store for last generation log (keyed by session, simplified to one global)
 _last_log: dict[str, str] = {}
@@ -516,6 +517,9 @@ async def generate_layout_new(req: GenerateRequest, _rl: None = Depends(rl_gener
     )
 
     cfg = req.config or {}
+    curation_target = cfg.get("curation_target", 0)
+    if isinstance(curation_target, bool) or not isinstance(curation_target, int) or not 0 <= curation_target <= 1000:
+        raise HTTPException(422, "curation_target must be an integer between 0 and 1000")
 
     # Enrich assets with people/faces + checksum + isFavorite when needed.
     # The album endpoint may return isFavorite unreliably — fetch from individual asset API
@@ -527,9 +531,9 @@ async def generate_layout_new(req: GenerateRequest, _rl: None = Depends(rl_gener
     enrich_fields = ["thumbhash"]
     if needs_faces:
         enrich_fields.extend(["people", "faces"])
-    if needs_dedup:
+    if needs_dedup or curation_target:
         enrich_fields.extend(["checksum"])
-    if needs_favs:
+    if needs_favs or curation_target:
         enrich_fields.append("isFavorite")
     assets = await ic.enrich_assets(assets, fields=enrich_fields)
 
@@ -562,7 +566,25 @@ async def generate_layout_new(req: GenerateRequest, _rl: None = Depends(rl_gener
             except Exception:
                 pass
 
+    curation_exclusions = []
+    if curation_target and len(assets) > curation_target:
+        selection = curate_photos(assets, limit=curation_target, thumbnails=fetched_thumbs)
+        selected_ids = set(selection["selected_ids"])
+        for asset in assets:
+            aid = asset["id"]
+            if aid not in selected_ids:
+                reason = selection["excluded"].get(aid, "photo_budget")
+                curation_exclusions.append({
+                    "asset_id": aid,
+                    "filename": asset.get("originalFileName", ""),
+                    "datetime": asset.get("localDateTime", ""),
+                    "reason": reason,
+                    "detail": "Excluded from suggested draft; original photo is unchanged.",
+                })
+        assets = [a for a in assets if a["id"] in selected_ids]
+
     pages, transforms, log_text, page_logs, excluded_photos = generate_album(assets, profile, cfg)
+    excluded_photos = curation_exclusions + excluded_photos
     locations = extract_gps_locations(assets)
 
     # Post-process map items: generate PNG, save to cache, replace locations with map_key

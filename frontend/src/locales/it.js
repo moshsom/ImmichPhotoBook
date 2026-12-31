@@ -436,6 +436,10 @@ export default {
     tagCaptions:    'Didascalie auto',
     tagDensity:     (pct) => `Densità ${pct}%`,
     // Config modal sections
+    sectionCuration: 'Selezione foto suggerita',
+    cfgCurationTarget: 'Numero massimo di foto per album',
+    cfgCurationOff: 'Disattivata — usa tutte le foto',
+    cfgCurationHelp: 'Suggerisce una selezione per data, preferiti e dettaglio delle miniature. Altri filtri possono ridurre ulteriormente la bozza. Le foto originali non vengono rimosse.',
     sectionDensity:    "Densità dell'album",
     sectionClustering: 'a) Clustering temporale',
     sectionFavorites:  'b) Foto preferite',

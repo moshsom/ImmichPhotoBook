@@ -8,6 +8,7 @@ import { SourceContext } from '../App'
 
 // ── Default config ─────────────────────────────────────────────────────────────
 const DEFAULTS = {
+  curation_target:       0,
   temporal_clustering:  true,
   event_gap_min:        60,
   favorites_full_page:  true,
@@ -257,6 +258,15 @@ function ConfigModal({ config, onChange, onClose, stadiaKeySet }) {
 
         {/* Body */}
         <div style={{ flex:1, overflowY:'auto', padding:'16px 24px' }}>
+
+          <Section title={a.sectionCuration}/>
+          <label className="form-label" htmlFor="curation-target">{a.cfgCurationTarget}</label>
+          <select id="curation-target" className="form-select" value={local.curation_target || 0}
+            onChange={e => set('curation_target', Number(e.target.value))}>
+            <option value={0}>{a.cfgCurationOff}</option>
+            {[20, 40, 60, 80, 100, 150, 200, 500].map(n => <option key={n} value={n}>{n}</option>)}
+          </select>
+          <p style={{ fontSize:11, color:'var(--text3)', marginTop:6, lineHeight:1.5 }}>{a.cfgCurationHelp}</p>
 
           {/* Density */}
           <Section title={a.sectionDensity}/>

@@ -436,6 +436,10 @@ export default {
     tagCaptions:    'Auto captions',
     tagDensity:     (pct) => `Density ${pct}%`,
     // Config modal sections
+    sectionCuration: 'Suggested photo selection',
+    cfgCurationTarget: 'Maximum photos per album',
+    cfgCurationOff: 'Off — use all photos',
+    cfgCurationHelp: 'Suggest a smaller selection using date coverage, favorites and thumbnail detail. Other filters may further reduce the draft. No original photos are removed.',
     sectionDensity:    'Album density',
     sectionClustering: 'a) Temporal clustering',
     sectionFavorites:  'b) Favourite photos',

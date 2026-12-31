@@ -1,0 +1,23 @@
+# Studio Next — development roadmap
+
+Keep the upstream MIT license and stock Immich server. Work on the studio-next branch and deploy a separate test container using sample data before connecting a real library.
+
+## Product direction
+- Start from a natural-language brief or manual selections. Support photo books and calendars with a shared editor.
+- Keep a structured, editable document model for every page, spread, cover, calendar grid, photo, text, decoration, crop and lock. Persist the project without copying originals.
+- Treat AI output as a proposed edit, never an irreversible operation. Provide undo/redo, version history, partial regeneration, and locked photos/pages.
+- Use existing album IDs and Immich read-only API credentials; no duplicate library or schema changes.
+
+## Milestones
+1. **Curation foundation** — opt-in photo budget, date coverage, quality heuristics, exact duplicate handling, and preservation of manually pinned images at the engine level. Integrate with existing album generation. Next: visual picker, near-duplicate clustering, selection explanations, semantic search and multi-album global budgeting.
+2. **Editor redesign** — spread workspace, thumbnail filmstrip, layers, alignment guides, direct manipulation, typography, templates, flexible page geometry and undo/redo. Save and reopen projects. Retain the existing PDF engine until replacement is validated.
+3. **AI creative workflow** — provider interface with optional local Ollama or external API. Ground results in existing asset IDs and structured document schemas; reject invalid IDs and geometry. Support text prompts, suggested titles, event grouping, photo shortlists, theme variants and selective regeneration. No provider sends photos or metadata externally without explicit opt-in.
+4. **Calendars** — twelve months, multiple grid types, configurable week starts, years, holidays and manually entered dates; month/spread template controls; printable calendar PDF.
+5. **Print preflight** — real original dimensions, effective DPI after crop, margins/bleed, safe zones, trim, cover/spine and paper profiles. Audit the original-image path: upstream get_asset_original currently attempts a preview first. Verify final exports against printer requirements.
+6. **Ordering** — provider abstraction; evaluate Lulu and other print services for photo-quality output and calendars, quote and shipping, explicit approval before submitting an order, sandbox testing, status/tracking. Only publish finished print files as required by the provider with limited-lived access; never expose the Immich library or credentials.
+
+## Quality gates
+- Unit tests and integration tests with demo/sample assets.
+- Visual and accessibility checks for desktop/tablet, and reliable PDF preflight.
+- Test deployment from the fork; keep upstream main untouched until reviewed.
+- No claims of AI model integration, production print readiness, or successful real-world orders without verification.
