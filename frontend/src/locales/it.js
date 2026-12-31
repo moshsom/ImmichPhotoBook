@@ -1324,4 +1324,20 @@ export default {
     limit: 'Foto da includere', limitAll: 'Tutte le foto adatte', limitN: (n) => `Fino a ${n}`,
     advanced: 'Altre opzioni', make: 'Crea il mio libro', pages: (n) => `${n} pagine`,
   },
+  importDates: {
+    locale: 'it', open: 'Importa compleanni', title: 'Importa compleanni e date',
+    privacy: 'Il file viene letto su questo dispositivo. Solo le date che scegli vengono aggiunte al calendario.',
+    sources: [
+      ['Compleanni da iPhone', 'In Contatti tocca Elenchi, tieni premuto un elenco come Tutti in iCloud, poi tocca Esporta. Includi i compleanni e salva in File.'],
+      ['Compleanni da Google', 'Su contacts.google.com scegli Esporta e seleziona vCard.'],
+      ['Eventi di Google Calendar', 'Su calendar.google.com apri Impostazioni, scegli un calendario ed esportalo. Puoi usare direttamente il file zip.'],
+      ['Eventi di Calendario su Mac', 'In Calendario seleziona un calendario, poi File, Esporta.'],
+    ],
+    choose: 'Scegli file', another: 'Scegli un altro file', cancel: 'Annulla', add: (n) => n === 1 ? 'Aggiungi 1 data' : `Aggiungi ${n} date`,
+    all: 'Seleziona tutto', clear: 'Deseleziona', yearly: 'Ogni anno', other: (year) => `Solo nel ${year}`,
+    none: (year) => `Nessun compleanno o data per il ${year} in questo file.`, error: 'Impossibile leggere il file. Usa un file .vcf, .ics o .zip di Google Calendar.',
+    added: (n) => n === 1 ? '1 data aggiunta.' : `${n} date aggiunte.`,
+    shortened: (n) => n === 1 ? 'Il testo di 1 giorno era troppo lungo ed è stato abbreviato.' : `Il testo di ${n} giorni era troppo lungo ed è stato abbreviato.`,
+    labels: { birthday: (name) => `Compleanno di ${name}`, anniversary: (name) => `Anniversario di ${name}` },
+  },
 }

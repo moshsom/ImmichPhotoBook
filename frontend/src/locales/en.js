@@ -1324,4 +1324,20 @@ export default {
     limit: 'Photos to include', limitAll: 'All suitable photos', limitN: (n) => `Up to ${n}`,
     advanced: 'More options', make: 'Make my book', pages: (n) => `${n} pages`,
   },
+  importDates: {
+    locale: 'en', open: 'Import birthdays', title: 'Import birthdays and dates',
+    privacy: 'The file is read on this device. Only the dates you pick are added to the calendar.',
+    sources: [
+      ['iPhone birthdays', 'In Contacts, tap Lists, press and hold a list such as All iCloud, then tap Export. Include birthdays and save to Files.'],
+      ['Google birthdays', 'On contacts.google.com, choose Export and pick vCard.'],
+      ['Google Calendar events', 'On calendar.google.com, open Settings, choose a calendar and export it. You can pick the zip file as it is.'],
+      ['Mac Calendar events', 'In Calendar, select a calendar, then File, Export.'],
+    ],
+    choose: 'Choose file', another: 'Choose another file', cancel: 'Cancel', add: (n) => n === 1 ? 'Add 1 date' : `Add ${n} dates`,
+    all: 'Select all', clear: 'Clear', yearly: 'Every year', other: (year) => `Only in ${year}`,
+    none: (year) => `No birthdays or dates for ${year} in this file.`, error: 'Could not read this file. Use a .vcf, .ics or Google Calendar .zip file.',
+    added: (n) => n === 1 ? '1 date added.' : `${n} dates added.`,
+    shortened: (n) => n === 1 ? 'The text on 1 day was too long and was shortened.' : `The text on ${n} days was too long and was shortened.`,
+    labels: { birthday: (name) => `${name}'s birthday`, anniversary: (name) => `${name}'s anniversary` },
+  },
 }

@@ -60,3 +60,7 @@ Keep the upstream MIT license and stock Immich server. Work on the studio-next b
 - Fixed: calendar page crash; custom page sizes exported at the wrong size; a new book could auto-save over the previously open project; saving a layout could overwrite the shared print format's cover; the default quality filter dropped every photo below 5 MP; white edges and Italian-only text on printed section pages.
 - Still open: Italian-only text in the page-type editor, cover editor and developer log; live Immich, AI models and real printer proofs are not verified.
 - Phone access: `docker-compose.studio.yml` binds the host port to 127.0.0.1 by default. In Coolify, attach a domain to container port 8000, or set `STUDIO_BIND_IP` to the server's LAN address.
+
+### Import birthdays into calendars
+- "Import birthdays" in the calendar workspace reads contact files (.vcf), calendar files (.ics) and Google Calendar's .zip export from iPhone, Google or Mac. Files are parsed in the browser and never uploaded; only the dates picked in the review step are saved with the calendar.
+- Yearly dates are preselected, one-off events of that year are optional, and weekly or monthly routines are skipped. Labels follow the calendar's language and are limited to 40 characters per day. It is a one-time import, not a live sync.

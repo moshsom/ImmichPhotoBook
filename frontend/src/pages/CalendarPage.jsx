@@ -6,6 +6,7 @@ import {CALENDAR_SIZES,CALENDAR_THEMES,newCalendar,monthGrid,eventKey,fillCalend
 import './CalendarPage.css'
 import AIPhotoPicker from '../components/AIPhotoPicker'
 import CalendarThemeDesigner from '../components/CalendarThemeDesigner'
+import ImportDates from '../components/ImportDates'
 import { normalizeTheme } from '../utils/studioDesign'
 
 const thumb=id=>'/api/thumb/'+encodeURIComponent(id)
@@ -130,6 +131,7 @@ export default function CalendarPage(){
         <label>{c.weekStart}<select value={draft.week_start} onChange={e=>edit({week_start:e.target.value})}><option value="sunday">{c.sunday}</option><option value="monday">{c.monday}</option></select></label>
         <label>{c.language}<select value={draft.language} onChange={e=>edit({language:e.target.value})}><option value="en">English</option><option value="it">Italiano</option></select></label>
         <hr/>
+        <ImportDates year={draft.year} language={draft.language} events={draft.events} onApply={(events,message)=>{edit({events});setStatus(message)}}/>
         <label>{c.eventDate}<select value={eventDay} onChange={e=>setEventDay(e.target.value)}><option value="">{c.chooseDay}</option>{days.filter(Boolean).map(day=><option key={day} value={day}>{months[month]} {day}</option>)}</select></label>
         {eventDate&&<label>{c.eventLabel}<input maxLength={40} value={draft.events[eventDate]||''} onChange={e=>{
           const events={...draft.events};if(e.target.value.trim())events[eventDate]=e.target.value;else delete events[eventDate];edit({events})
