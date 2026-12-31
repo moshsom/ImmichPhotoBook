@@ -76,8 +76,7 @@ export function useT() {
   return useContext(I18nContext).t
 }
 
-/** Returns { lang, setLang } */
+/** Returns { lang, t, setLang } */
 export function useLang() {
-  const { lang, setLang } = useContext(I18nContext)
-  return { lang, setLang }
+  return useContext(I18nContext)
 }

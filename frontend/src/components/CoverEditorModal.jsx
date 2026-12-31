@@ -14,20 +14,9 @@ import {
   DEFAULT_COVER_FRONT, DEFAULT_COVER_INSIDE, DEFAULT_COVER_BACK,
   DEFAULT_SPINE, migrateCoverConfig, calcSpineWidthMm,
 } from './CoverConfig'
+import { getPageDims } from '../utils/pageGeometry'
 
-// ── Page size lookup (mirrors DividerEditor) ──────────────────────────────────
-const PAGE_SIZES = [
-  { id:'A4', w:210, h:297 }, { id:'A3', w:297, h:420 }, { id:'A5', w:148, h:210 },
-  { id:'20x20', w:200, h:200 }, { id:'20x30', w:200, h:300 },
-  { id:'30x30', w:300, h:300 }, { id:'30x40', w:300, h:400 },
-  { id:'Letter', w:216, h:279 },
-]
-function getPageMm(profile) {
-  const sz = PAGE_SIZES.find(s => s.id === (profile?.page_size || '20x30')) || { w:200, h:300 }
-  let [w, h] = [sz.w, sz.h]
-  if (profile?.orientation === 'landscape') [w, h] = [h, w]
-  return [w, h]
-}
+const getPageMm = profile => getPageDims(profile).map(v => v * 25.4 / 72)
 
 const TABS = [
   { key:'front',        localeKey:'tabFront' },

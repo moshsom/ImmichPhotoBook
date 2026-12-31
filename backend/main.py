@@ -20,7 +20,8 @@ from layout_engine import (build_flow, generate_layout, extract_gps_locations,
                            default_slot_grid, rebuild_flow_from_photos)
 from smart_layout import smart_generate_layout, smart_extract_gps, apply_config, _DEFAULTS as SMART_DEFAULTS
 from map_generator import generate_map_image
-from pdf_generator import generate_pdf, PAGE_SIZES_MM, _parse_page_size
+from pdf_generator import generate_pdf
+from page_sizes import PAGE_SIZES_MM, CUSTOM_SIZES_PATH, load_custom_sizes as _load_custom_sizes, profile_size_mm
 from print_preflight import (asset_ids_for_print, print_placements, resolution_report, metadata_dimensions,
     source_dimensions, MAX_ORIGINAL_CACHE_BYTES, MAX_SINGLE_ORIGINAL_BYTES, PT_PER_MM)
 from svg_exporter import generate_svg_zip
@@ -173,9 +174,9 @@ if _DEMO_MODE:
     _base = {"duplex": False, "margin_mm": 10.0, "bleed": False, "bleed_mm": 3.0, "gap_mm": 3.0,
              "caption_style": _caption_style, "export_dpi": 300, "color_profile": "srgb",
              "crop_marks": False, "body_paper_gsm": 90.0}
-    _portrait = {**_base, "name": "Demo A4 Portrait", "page_size": "a4",
+    _portrait = {**_base, "name": "Demo A4 Portrait", "page_size": "A4",
                  "orientation": "portrait", "page_types": _pt_portrait}
-    _landscape = {**_base, "name": "Demo A4 Landscape", "page_size": "a4",
+    _landscape = {**_base, "name": "Demo A4 Landscape", "page_size": "A4",
                   "orientation": "landscape", "page_types": _pt_landscape}
     (PROFILES_DIR / "00000000-0000-0000-0000-000000000101.json").write_text(json.dumps(_portrait, indent=2))
     (PROFILES_DIR / "00000000-0000-0000-0000-000000000102.json").write_text(json.dumps(_landscape, indent=2))
@@ -294,14 +295,6 @@ async def test_config():
     return {"connected": ok, "demo": _DEMO_MODE, "dev_tools": _DEV_TOOLS,
             "source_type": cfg.get("source_type", "immich")}
 
-CUSTOM_SIZES_PATH = DATA_DIR / "custom_sizes.json"
-
-def _load_custom_sizes() -> list:
-    if CUSTOM_SIZES_PATH.exists():
-        try: return json.loads(CUSTOM_SIZES_PATH.read_text())
-        except Exception: pass
-    return []
-
 @app.get("/api/custom-sizes")
 async def get_custom_sizes():
     return _load_custom_sizes()
@@ -377,6 +370,10 @@ async def duplicate_profile(pid: str):
     new_data["id"] = new_pid
     return new_data
 
+def _with_size(data: dict) -> dict:
+    """Attach the resolved trim size so the editor and exporters agree on it."""
+    return {**data, "page_size_mm": list(profile_size_mm(data))}
+
 def _default_page_types():
     return [
         {"id": str(uuid.uuid4()), "label": "1 foto", "slots": default_slot_grid(1)},
@@ -389,7 +386,7 @@ async def list_profiles():
     profiles = []
     for f in PROFILES_DIR.glob("*.json"):
         try:
-            data = json.loads(f.read_text())
+            data = _with_size(json.loads(f.read_text()))
             data["id"] = f.stem
             profiles.append(data)
         except Exception:
@@ -399,7 +396,7 @@ async def list_profiles():
 @app.post("/api/profiles")
 async def create_profile(profile: Profile):
     pid = str(uuid.uuid4())
-    data = profile.dict()
+    data = _with_size(profile.dict())
     if not data["page_types"]:
         data["page_types"] = _default_page_types()
     (PROFILES_DIR / f"{pid}.json").write_text(json.dumps(data, indent=2))
@@ -412,6 +409,10 @@ async def update_profile(pid: str, profile: Profile):
     if not path.exists():
         raise HTTPException(404, "Profile not found")
     data = profile.dict()
+    previous = json.loads(path.read_text())
+    if previous.get("page_size") == data["page_size"]:
+        data["page_size_mm"] = previous.get("page_size_mm")
+    data = _with_size(data)
     path.write_text(json.dumps(data, indent=2))
     data["id"] = pid
     return data
@@ -428,7 +429,7 @@ async def get_profile(pid: str):
     path = PROFILES_DIR / f"{pid}.json"
     if not path.exists():
         raise HTTPException(404, "Profile not found")
-    data = json.loads(path.read_text())
+    data = _with_size(json.loads(path.read_text()))
     data["id"] = pid
     return data
 
@@ -516,7 +517,7 @@ async def generate_layout_new(req: GenerateRequest, _rl: None = Depends(rl_gener
     path = PROFILES_DIR / f"{req.profile_id}.json"
     if not path.exists():
         raise HTTPException(404, "Profile not found")
-    profile = json.loads(path.read_text())
+    profile = _with_size(json.loads(path.read_text()))
     profile["id"] = req.profile_id
 
     assets = sorted(
@@ -710,7 +711,7 @@ async def generate_layout_endpoint(req: LayoutRequest):
     path = PROFILES_DIR / f"{req.profile_id}.json"
     if not path.exists():
         raise HTTPException(404, "Profile not found")
-    profile = json.loads(path.read_text())
+    profile = _with_size(json.loads(path.read_text()))
     profile["id"] = req.profile_id
 
     assets = sorted(
@@ -746,7 +747,7 @@ async def recalculate_layout(req: RecalcRequest):
     path = PROFILES_DIR / f"{req.profile_id}.json"
     if not path.exists():
         raise HTTPException(404, "Profile not found")
-    profile = json.loads(path.read_text())
+    profile = _with_size(json.loads(path.read_text()))
     profile["id"] = req.profile_id
 
     pages, log_text = recalculate_from_items(req.photo_items, profile, req.gen_config)
@@ -793,7 +794,7 @@ async def smart_layout_endpoint(req: SmartLayoutRequest):
     path = PROFILES_DIR / f"{req.profile_id}.json"
     if not path.exists():
         raise HTTPException(404, "Profile not found")
-    profile = json.loads(path.read_text())
+    profile = _with_size(json.loads(path.read_text()))
     profile["id"] = req.profile_id
 
     assets = sorted(album.get("assets", []), key=lambda a: a.get("localDateTime", ""))
@@ -956,7 +957,7 @@ def _export_profile(req):
     return profile
 
 def _print_report(req,profile,dimensions):
-    w,h = _parse_page_size(profile.get("page_size","20x30"))
+    w,h = profile_size_mm(profile)
     if profile.get("orientation")=="landscape":
         w,h=h,w
     placements,issues=print_placements(req.pages,profile,req.photo_transforms,w*PT_PER_MM,h*PT_PER_MM)

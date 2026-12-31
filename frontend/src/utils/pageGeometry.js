@@ -5,7 +5,9 @@ export const PAGE_SIZES_PT = {
   '30x40':[850,1134],'Letter':[612,792],'Custom':[566,850],
 }
 export function getPageDims(profile) {
-  let [w,h] = PAGE_SIZES_PT[profile?.page_size||'20x30']||[566,850]
+  const mm=profile?.page_size_mm
+  let [w,h] = PAGE_SIZES_PT[profile?.page_size||'20x30']||
+    (Array.isArray(mm)&&mm.length===2&&mm.every(v=>v>0)?mm.map(v=>v*72/25.4):[566,850])
   if (profile?.orientation==='landscape') [w,h]=[h,w]
   return [w,h]
 }

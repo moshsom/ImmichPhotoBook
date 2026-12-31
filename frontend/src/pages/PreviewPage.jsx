@@ -339,7 +339,7 @@ export default function PreviewPage({ devTools = false }) {
       ['margin_mm','margin_top','margin_right','margin_bottom','margin_left']
         .forEach(f=>{ np[f]=api[f] })
     if(profileApply.formato)
-      ['page_size','orientation']
+      ['page_size','page_size_mm','orientation']
         .forEach(f=>{ np[f]=api[f] })
     setLayout(prev=> ({...prev,profile:np}))
     setHasChanges(true)

@@ -28,21 +28,9 @@ from reportlab.pdfbase import pdfmetrics
 from config_loader import cfg
 from ai_designer import paper_color
 from print_preflight import element_photos, COVER_FACES
+from page_sizes import profile_size_mm
 
 logger = logging.getLogger(__name__)
-
-# ── Page size catalogue (mm, portrait) ───────────────────────────────────────
-PAGE_SIZES_MM: dict[str, tuple[float, float]] = {
-    "A4":     (210,   297),
-    "A3":     (297,   420),
-    "A5":     (148,   210),
-    "20x20":  (200,   200),
-    "20x30":  (200,   300),
-    "30x30":  (300,   300),
-    "30x40":  (300,   400),
-    "Letter": (215.9, 279.4),
-    "Custom": (200,   300),
-}
 
 # ── ICC profile paths — bundled with the app ─────────────────────────────────
 _ICC_DIR = os.path.join(os.path.dirname(__file__), "icc")
@@ -63,24 +51,6 @@ def _icc_path(profile_key: str) -> str | None:
     if path and os.path.exists(path):
         return path
     return None
-
-
-def _parse_page_size(size_name: str, custom_sizes: list | None = None) -> tuple[float, float]:
-    if not size_name:
-        return (200.0, 300.0)
-    if size_name.startswith("Custom_"):
-        try:
-            parts = size_name[7:].split("x")
-            return (float(parts[0]), float(parts[1]))
-        except Exception:
-            pass
-    if size_name in PAGE_SIZES_MM:
-        return PAGE_SIZES_MM[size_name]
-    if custom_sizes:
-        for cs in custom_sizes:
-            if cs.get("id") == size_name or cs.get("name") == size_name:
-                return (float(cs["w_mm"]), float(cs["h_mm"]))
-    return (200.0, 300.0)
 
 
 def _mm(v: float) -> float:
@@ -914,8 +884,7 @@ def generate_pdf(
       color_profile     (str,  default "srgb")
                         one of: srgb, adobe_rgb, fogra39, fogra51, swop
     """
-    size_name    = profile.get("page_size", "20x30")
-    pw_mm, ph_mm = _parse_page_size(size_name)
+    pw_mm, ph_mm = profile_size_mm(profile)
 
     if profile.get("orientation", "portrait") == "landscape":
         pw_mm, ph_mm = ph_mm, pw_mm

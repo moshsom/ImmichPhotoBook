@@ -9,6 +9,7 @@ import math, hashlib, re
 from datetime import datetime, timedelta
 from typing import Any
 from config_loader import cfg
+from page_sizes import profile_size_mm
 
 Photo  = dict[str, Any]
 Slot   = dict[str, float]
@@ -43,22 +44,9 @@ FULL_PAGE_TYPE = {"id": "__full__", "label": "Pagina intera", "slots": [{"x":0,"
 
 # ── Helpers fondamentali ───────────────────────────────────────────────────────
 
-# Standard page sizes in mm (width x height)
-_PAGE_SIZES_MM = {
-    'A4': (210,297), 'A3': (297,420), 'A5': (148,210),
-    '20x20': (200,200), '20x30': (200,300), '30x30': (300,300),
-    '30x40': (300,400), 'Letter': (216,279),
-}
-
 def _get_page_ar(profile: dict) -> float:
     """Physical width/height aspect ratio of the page (including orientation swap)."""
-    size = profile.get('page_size', '20x30')
-    w, h = _PAGE_SIZES_MM.get(size, (200, 300))
-    if size not in _PAGE_SIZES_MM:
-        parts = size.split('x')
-        if len(parts) == 2:
-            try: w, h = float(parts[0]), float(parts[1])
-            except: pass
+    w, h = profile_size_mm(profile)
     if profile.get('orientation') == 'landscape':
         w, h = h, w
     return w / h if h else 1.0

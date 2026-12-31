@@ -557,7 +557,7 @@ export default function ProfilesPage() {
                   {allSizes.map(sz => {
                     const active = form.page_size === sz.id
                     return (
-                      <button key={sz.id} onClick={()=>set('page_size', sz.id)}
+                      <button key={sz.id} onClick={()=>setForm(prev=>({...prev,page_size:sz.id,page_size_mm:[sz.w,sz.h]}))}
                         style={{
                           padding:'6px 12px', borderRadius:5, cursor:'pointer', fontSize:12,
                           border:`2px solid ${active ? 'var(--gold)' : 'var(--border)'}`,

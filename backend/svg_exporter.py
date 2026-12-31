@@ -28,6 +28,7 @@ from typing import Optional
 from PIL import Image as PILImage, ExifTags
 from config_loader import cfg
 from ai_designer import paper_color
+from page_sizes import profile_size_mm
 
 logger = logging.getLogger(__name__)
 
@@ -35,45 +36,6 @@ logger = logging.getLogger(__name__)
 SVG_NS      = "http://www.w3.org/2000/svg"
 XLINK       = "http://www.w3.org/1999/xlink"
 INKSCAPE_NS = "http://www.inkscape.org/namespaces/inkscape"
-
-PAGE_SIZES_MM: dict[str, tuple[float, float]] = {
-    "A4":     (210,   297),
-    "A3":     (297,   420),
-    "A5":     (148,   210),
-    "20x20":  (200,   200),
-    "20x30":  (200,   300),
-    "30x30":  (300,   300),
-    "30x40":  (300,   400),
-    "Letter": (215.9, 279.4),
-    "Custom": (200,   300),
-}
-
-def _parse_page_size(size_name: str, custom_sizes: list | None = None) -> tuple[float, float]:
-    """
-    Resolve page size to (width_mm, height_mm).
-    Handles:
-      - Known presets: "A4", "20x30", etc.
-      - Custom size by ID (uuid string): looks up in custom_sizes list
-      - Legacy "Custom_WxH" format
-    """
-    if not size_name:
-        return (200.0, 300.0)
-    # Legacy format: Custom_210x297
-    if size_name.startswith("Custom_"):
-        try:
-            parts = size_name[7:].split("x")
-            return (float(parts[0]), float(parts[1]))
-        except Exception:
-            pass
-    # Preset name lookup
-    if size_name in PAGE_SIZES_MM:
-        return PAGE_SIZES_MM[size_name]
-    # Custom size ID lookup
-    if custom_sizes:
-        for cs in custom_sizes:
-            if cs.get("id") == size_name or cs.get("name") == size_name:
-                return (float(cs["w_mm"]), float(cs["h_mm"]))
-    return (200.0, 300.0)
 
 def _mm(v: float) -> float:
     """mm → px at 96dpi (SVG default: 1px = 1/96 inch; 1mm = 96/25.4 px)"""
@@ -473,7 +435,7 @@ def generate_svg_zip(
 ) -> bytes:
     """Generate a ZIP archive containing one SVG per page."""
     size_name = profile.get("page_size", "20x30")
-    pw_mm, ph_mm = _parse_page_size(size_name)
+    pw_mm, ph_mm = profile_size_mm(profile)
     if profile.get("orientation", "portrait") == "landscape":
         pw_mm, ph_mm = ph_mm, pw_mm
 

@@ -19,6 +19,7 @@ import { useState, useRef, useEffect, useCallback } from 'react'
 import { createPortal } from 'react-dom'
 import axios from 'axios'
 import { useT } from '../i18n.jsx'
+import { getPageDims } from '../utils/pageGeometry'
 
 const uid   = () => Math.random().toString(36).slice(2, 9)
 const clamp = (v, mn, mx) => Math.min(mx, Math.max(mn, v))
@@ -753,15 +754,6 @@ function DividerPhotoPickerModal({ assets, currentId, onSelect, onClose }) {
   )
 }
 
-// ── Page size catalogue ───────────────────────────────────────────────────────
-
-const PAGE_SIZES = [
-  { id:'A4', w:210, h:297 }, { id:'A3', w:297, h:420 }, { id:'A5', w:148, h:210 },
-  { id:'20x20', w:200, h:200 }, { id:'20x30', w:200, h:300 },
-  { id:'30x30', w:300, h:300 }, { id:'30x40', w:300, h:400 },
-  { id:'Letter', w:216, h:279 },
-]
-
 // ── DividerEditor ─────────────────────────────────────────────────────────────
 
 export default function DividerEditor({ value, onChange, profile, albumInfo, canvasWidth = 300, assets, dividerMapUrl }) {
@@ -771,9 +763,7 @@ export default function DividerEditor({ value, onChange, profile, albumInfo, can
   const [dragId, setDragId]           = useState(null)
   const [dropTargetId, setDropTargetId] = useState(null)
 
-  const sz = PAGE_SIZES.find(s => s.id === (profile?.page_size||'A4')) || { w:210, h:297 }
-  let [pw, ph] = [sz.w, sz.h]
-  if (profile?.orientation === 'landscape') [pw, ph] = [ph, pw]
+  const [pw, ph] = getPageDims(profile)
   const canvasW = canvasWidth
   const canvasH = Math.round(ph / pw * canvasW)
 
