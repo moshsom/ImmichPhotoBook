@@ -7,6 +7,7 @@ import SlotDividers from './SlotDividers'
 import PhotoSlot from './PhotoSlot'
 import MapSlot from './MapSlot'
 import LayoutPickerDropdown from './LayoutPickerDropdown'
+import EditorialLayoutPicker from './EditorialLayoutPicker'
 import { DividerCanvas, DividerEditorModal, migrateDividerStyle } from '../../components/DividerEditor'
 import { DEFAULT_COVER_CONFIG } from '../../components/CoverConfig'
 
@@ -327,6 +328,8 @@ export default function EditablePage({ page, pageIdx, profile, allPageTypes,
         </div>
       )}
 
+      <EditorialLayoutPicker key={pageIdx} page={page} pageIdx={pageIdx} profile={profile}
+        photoAspects={photoAspects} photoTransforms={photoTransforms} onUpdatePage={onUpdatePage}/>
       {/* Page canvas */}
       {(
       <div style={{width:W,height:H,

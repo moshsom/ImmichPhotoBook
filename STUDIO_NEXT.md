@@ -20,6 +20,8 @@ Keep the upstream MIT license and stock Immich server. Work on the studio-next b
 - Added opt-in local curation with an album photo budget, date diversity and thumbnail quality scoring; six backend unit tests.
 - Added an in-session document history to the existing editor: 50 undo/redo steps, keyboard shortcuts, coalesced crop gestures, and crop remapping when photos, slots or pages move. Eight frontend unit tests. Existing project saving and PDF export still use the current document. This is the editor foundation; a full layout redesign, persistent version history and AI providers remain future work.
 
+- Added adaptive page-layout suggestions for one to eight photos: aspect-matched rows and columns, balanced grids, a hero image, a gallery inset, and single-photo options. The editor previews the actual photos and ranks suggestions by estimated crop fit using print-page dimensions, margins and gaps. The change is undoable and preserves source order, crop settings and overflow; mixed-content pages are deliberately excluded. Six layout-engine tests (14 frontend tests total). This is deterministic local composition, not a generative AI provider.
+
 ## Quality gates
 - Unit tests and integration tests with demo/sample assets.
 - Visual and accessibility checks for desktop/tablet, and reliable PDF preflight.
