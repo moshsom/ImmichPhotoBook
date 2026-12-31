@@ -583,6 +583,11 @@ export default {
     exportPdf:    '📄 Esporta PDF',
     exportSvg:    '🎨 Esporta SVG / Illustrator',
     svgHint:      'ZIP compatibile con Illustrator, Scribus, InDesign',
+    historyLabel: 'Cronologia modifiche',
+    undo:         'Annulla',
+    redo:         'Ripeti',
+    undoHint:     'Annulla modifica (Ctrl/Cmd+Z)',
+    redoHint:     'Ripeti modifica (Ctrl/Cmd+Shift+Z)',
     keyboard:     '← → per navigare',
     pages:        (n) => `${n} pag.`,
     photoCount:   (n) => `${n} foto`,
@@ -1154,3 +1159,4 @@ export default {
     customTextPlaceholder: 'Testo singola riga…',
   },
 }
+

@@ -17,17 +17,19 @@ import EditablePage, { autoNameSlots } from '../components/preview/EditablePage'
 import CoverSpreadPage from '../components/preview/CoverSpreadPage'
 import { BlankPage, makeBlankPage, ensureEvenPages } from '../components/preview/BlankPage'
 import SpineStrip from '../components/preview/SpineStrip'
+import { useDocumentHistory } from '../utils/useDocumentHistory.js'
+import { clearCrop, setCrop, updateDocumentLayout } from '../utils/documentHistory.js'
 
 // ── Main ──────────────────────────────────────────────────────────────────────
 export default function PreviewPage({ devTools = false }) {
   const t = useT(); const tp = t.preview
   const navigate=useNavigate()
-  const [layout,setLayout]=useState(null)
+  const { layout, transforms:photoTransforms, originalTransforms, setLayout, editDocument, resetDocument, undo, redo, canUndo, canRedo } = useDocumentHistory()
   const [currentPage,setCurrentPage]=useState(-1)
   const [photoAspects,setPhotoAspects]=useState({})
-  const [photoTransforms,setPhotoTransforms]=useState({})  // key → {x,y,zoom}
-  const originalTransformsRef = useRef({})  // immutable copy of algo-computed transforms
   const [photoPicker,setPhotoPicker]=useState(null)
+  const [mapPickerSlot, setMapPickerSlot] = useState(null)
+  const [mapNPages, setMapNPages] = useState('all')
   const [albumAssets,setAlbumAssets]=useState([])
   const [allAlbumAssets,setAllAlbumAssets]=useState([])
   const [mapUrl,setMapUrl]=useState(null)
@@ -78,17 +80,9 @@ export default function PreviewPage({ devTools = false }) {
     if (data.pages && data.pages.length % 2 === 1) {
       data = { ...data, pages: ensureEvenPages(data.pages, data.profile) }
     }
-    setLayout(data)
-    // Load face-aware transforms from smart layout (if any)
-    const storedTransforms = sessionStorage.getItem('photobook_transforms')
-    if (storedTransforms) {
-      try {
-        const t = JSON.parse(storedTransforms)
-        setPhotoTransforms(t)
-        // Snapshot the algorithm-computed transforms — used by "ripristina" button
-        originalTransformsRef.current = t
-      } catch {}
-    }
+    let transforms = {}
+    try { transforms = JSON.parse(sessionStorage.getItem('photobook_transforms') || '{}') || {} } catch {}
+    resetDocument(data, transforms)
     if (data.locations?.length)
       axios.post('/api/map',{locations:data.locations, map_style: data.profile?.map_style||{}},{responseType:'blob'})
         .then(r=>setMapUrl(URL.createObjectURL(r.data))).catch(()=>{})
@@ -140,6 +134,19 @@ export default function PreviewPage({ devTools = false }) {
     const active = sidebarListRef.current.querySelector('.page-thumb-item.active')
     if (active) active.scrollIntoView({ behavior:'smooth', block:'nearest' })
   }, [currentPage])
+
+  // Persist committed snapshots, including undo/redo. Keep reducer updates pure.
+  useEffect(()=>{
+    if (!layout) return
+    try {
+      sessionStorage.setItem('photobook_layout', JSON.stringify(layout))
+      sessionStorage.setItem('photobook_transforms', JSON.stringify(photoTransforms))
+    } catch (e) { console.warn('Could not persist editor draft in session storage', e) }
+  },[layout,photoTransforms])
+
+  useEffect(()=>{
+    if (layout) setCurrentPage(p=>Math.max(-1,Math.min(p,layout.pages.length)))
+  },[layout?.pages?.length])
 
   // Keep live refs in sync (avoid stale closures in auto-save interval)
   useEffect(()=>{ liveLayoutRef.current = layout },[layout])
@@ -271,7 +278,8 @@ export default function PreviewPage({ devTools = false }) {
   // Keyboard navigation
   useEffect(()=>{
     const onKey=e=>{
-      if(e.target.tagName==='TEXTAREA'||e.target.tagName==='INPUT') return
+      if(e.target?.closest?.('textarea,input,select,[contenteditable], [role=dialog]')) return
+      if(e.ctrlKey || e.metaKey || e.altKey) return
       if(!layout) return
       if(e.key==='ArrowRight'||e.key==='ArrowDown') setCurrentPage(p=>{
         if(spreadView&&p>=0&&p<layout.pages.length){const l=p%2===0?p-1:p;return Math.min(layout.pages.length,l+2)}
@@ -284,7 +292,26 @@ export default function PreviewPage({ devTools = false }) {
     }
     window.addEventListener('keydown',onKey)
     return()=>window.removeEventListener('keydown',onKey)
-  },[layout])
+  },[layout,spreadView])
+
+  const historyBusy = exporting || recalculating || !!projectModal || coverEditOpen !== false || !!photoPicker || !!mapPickerSlot || !!exportModalOpen || !!logViewerOpen
+  const runUndo = useCallback(()=>{
+    if (!historyBusy && canUndo) { undo(); setHasChanges(true) }
+  },[historyBusy,canUndo,undo])
+  const runRedo = useCallback(()=>{
+    if (!historyBusy && canRedo) { redo(); setHasChanges(true) }
+  },[historyBusy,canRedo,redo])
+  useEffect(()=>{
+    const onHistoryKey = e => {
+      if (e.defaultPrevented || e.altKey || !(e.metaKey || e.ctrlKey) || historyBusy) return
+      if (e.target?.closest?.('textarea,input,select,[contenteditable],[role=dialog]')) return
+      const key = e.key.toLowerCase()
+      if (key === 'z') { e.preventDefault(); if(e.shiftKey) runRedo(); else runUndo() }
+      else if (key === 'y' && !e.shiftKey) { e.preventDefault(); runRedo() }
+    }
+    window.addEventListener('keydown',onHistoryKey)
+    return ()=>window.removeEventListener('keydown',onHistoryKey)
+  },[historyBusy,runUndo,runRedo])
 
   // Compute usage map AND which pages each asset appears on
   const usageMap   = {}
@@ -301,8 +328,6 @@ export default function PreviewPage({ devTools = false }) {
 
   const assetById = useMemo(() => Object.fromEntries(albumAssets.map(a=>[a.id,a])), [albumAssets])
 
-  const persist=(nl)=>{sessionStorage.setItem('photobook_layout',JSON.stringify(nl));return nl}
-
   const applyProfileChanges=()=>{
     if(!profileMismatch) return
     const api=profileMismatch.apiProfile
@@ -313,23 +338,28 @@ export default function PreviewPage({ devTools = false }) {
     if(profileApply.formato)
       ['page_size','orientation']
         .forEach(f=>{ np[f]=api[f] })
-    setLayout(prev=>persist({...prev,profile:np}))
+    setLayout(prev=> ({...prev,profile:np}))
     setHasChanges(true)
     setProfileMismatch(null)
   }
 
   const updatePage=useCallback((idx,newPage)=>{
-    setLayout(prev=>{const pages=[...prev.pages];pages[idx]=newPage;return persist({...prev,pages})})
+    setLayout(prev=>{const pages=[...prev.pages];pages[idx]=newPage;return {...prev,pages}})
     setHasChanges(true)
-  },[])
+  },[setLayout])
 
-  const removePermanently=useCallback((assetId)=>{
+  // Remove from this draft, not from Immich. Make the slot and exclusion
+  // changes one history action, so a single undo restores both.
+  const removePermanently=useCallback((pageIdx,slotIdx,assetId)=>{
     setLayout(prev=>{
       const perm=[...new Set([...(prev.permanently_removed||[]),assetId])]
-      return persist({...prev,permanently_removed:perm})
+      const pages=prev.pages.map((page,pi)=>pi!==pageIdx?page:{
+        ...page, items:page.items.map((slot,si)=>si!==slotIdx?slot:{...slot,item:null})
+      })
+      return {...prev,pages,permanently_removed:perm}
     })
     setHasChanges(true)
-  },[])
+  },[setLayout])
 
   // ── Page management ──────────────────────────────────────────────────────────
   const addPage = (afterIdx) => {
@@ -345,7 +375,7 @@ export default function PreviewPage({ devTools = false }) {
     setLayout(prev=>{
       const pages=[...prev.pages]
       pages.splice(afterIdx+1,0,newPage)
-      return persist({...prev,pages:ensureEvenPages(pages,prev.profile)})
+      return {...prev,pages:ensureEvenPages(pages,prev.profile)}
     })
     setCurrentPage(afterIdx+1)
     setHasChanges(true)
@@ -355,7 +385,7 @@ export default function PreviewPage({ devTools = false }) {
     if (!confirm(tp.confirmRemovePage)) return
     setLayout(prev=>{
       const pages=ensureEvenPages(prev.pages.filter((_,i)=>i!==idx),prev.profile)
-      return persist({...prev,pages})
+      return {...prev,pages}
     })
     setCurrentPage(p=>Math.max(-1,Math.min(p,layout.pages.length-2)))
     setHasChanges(true)
@@ -367,53 +397,21 @@ export default function PreviewPage({ devTools = false }) {
       const pages=[...prev.pages]
       const [moved]=pages.splice(fromIdx,1)
       pages.splice(toIdx,0,moved)
-      return persist({...prev,pages})
+      return {...prev,pages}
     })
     setCurrentPage(toIdx)
     setHasChanges(true)
   }
 
   const onTransformChange=useCallback((panKey,t)=>{
-    setPhotoTransforms(prev=>{
-      const next={...prev,[panKey]:t}
-      sessionStorage.setItem('photobook_transforms', JSON.stringify(next))
-      return next
-    })
-  },[])
-
-  const onSwapTransforms=useCallback((keyA,keyB)=>{
-    setPhotoTransforms(prev=>{
-      const tA=prev[keyA]||{x:50,y:50,zoom:1}
-      const tB=prev[keyB]||{x:50,y:50,zoom:1}
-      const next={...prev,[keyA]:tB,[keyB]:tA}
-      sessionStorage.setItem('photobook_transforms', JSON.stringify(next))
-      return next
-    })
-  },[])
-
-  const onSlotRemoved=useCallback((pgIdx, removedSlotIdx, oldCount)=>{
-    setPhotoTransforms(prev=>{
-      const next={...prev}
-      delete next[`${pgIdx}_${removedSlotIdx}`]
-      for(let i=removedSlotIdx+1;i<oldCount;i++){
-        const key=`${pgIdx}_${i}`
-        if(next[key]!==undefined){
-          next[`${pgIdx}_${i-1}`]=next[key]
-          delete next[key]
-        }
-      }
-      sessionStorage.setItem('photobook_transforms', JSON.stringify(next))
-      return next
-    })
-  },[])
+    editDocument(document=>setCrop(document,panKey,t), 'crop:'+panKey)
+    setHasChanges(true)
+  },[editDocument])
 
   const openPicker=useCallback((pageIdx,slotIdx)=>{
     const albumIdx=layout?.pages[pageIdx]?._album_idx ?? 0
     setPhotoPicker({pageIdx,slotIdx,albumIdx})
   },[layout])
-
-  const [mapPickerSlot, setMapPickerSlot] = useState(null)
-  const [mapNPages, setMapNPages]           = useState('all')
 
   const doAddMap = useCallback(async(pageIdx, slotIdx, nPages) => {
     const allLocations = layout?.locations || []
@@ -429,7 +427,7 @@ export default function PreviewPage({ devTools = false }) {
         const pages = prev.pages.map((pg,pi)=>pi!==pageIdx?pg:{
           ...pg, items: pg.items.map((id,si)=>si!==slotIdx?id:{...id, item:mapItem})
         })
-        return persist({...prev, pages})
+        return {...prev, pages}
       })
       setHasChanges(true)
     } catch(e) { alert('Errore generazione mappa: ' + e.message) }
@@ -450,21 +448,17 @@ export default function PreviewPage({ devTools = false }) {
     const photoItem={type:'photo',asset_id:asset.id,description:desc,
       originalFileName:asset.originalFileName||'',localDateTime:asset.localDateTime||'',
       exif,has_caption:!!desc,_updated_at:asset.updatedAt||''}
-    setLayout(prev=>{
-      const pages=prev.pages.map((pg,pi)=>pi!==pageIdx?pg:{
-        ...pg,items:pg.items.map((id,si)=>si!==slotIdx?id:{...id,item:photoItem})
+    editDocument(document=>{
+      const next=updateDocumentLayout(document,prev=>{
+        const pages=prev.pages.map((pg,pi)=>pi!==pageIdx?pg:{
+          ...pg,items:pg.items.map((id,si)=>si!==slotIdx?id:{...id,item:photoItem})
+        })
+        return {...prev,pages}
       })
-      return persist({...prev,pages})
-    })
-    // Reset transform for this slot so new photo starts centered
-    setPhotoTransforms(prev=>{
-      const next={...prev}
-      delete next[`${pageIdx}_${slotIdx}`]
-      sessionStorage.setItem('photobook_transforms', JSON.stringify(next))
-      return next
+      return clearCrop(next, `${pageIdx}_${slotIdx}`)
     })
     setHasChanges(true)
-  },[albumAssets])
+  },[albumAssets,editDocument])
 
   const onPhotoSelected=useCallback((asset)=>{
     if(!photoPicker||!layout) return
@@ -498,10 +492,10 @@ export default function PreviewPage({ devTools = false }) {
         ...pg,items:newItems,page_type_id:'custom',
         page_type:{id:'custom',label:'Custom',slots:newItems.map(i=>i.slot)}
       })
-      return persist({...prev,pages:newPages})
+      return {...prev,pages:newPages}
     })
     setHasChanges(true)
-  },[])
+  },[setLayout])
 
   // ── Helper: collect photo items from a page range (deduplicated) ──────────
   const collectPhotos = (pages, from, to) => {
@@ -607,7 +601,7 @@ export default function PreviewPage({ devTools = false }) {
       // Eventuali pagine ricalcolate in eccesso → append
       while(rIdx<newRecalcPages.length) newRestPages.push(newRecalcPages[rIdx++])
 
-      setLayout(prev=>persist({...prev,pages:[...lockedPages,...newRestPages],page_logs:null}))
+      setLayout(prev=> ({...prev,pages:[...lockedPages,...newRestPages],page_logs:null}))
       setHasChanges(false)
       showToast(tp.recalcToasts.fromNext(lockUntil+1),'success')
     }catch{showToast(tp.recalcToasts.recalcError,'error')}
@@ -625,7 +619,7 @@ export default function PreviewPage({ devTools = false }) {
       setLayout(prev=>{
         const pages=[...prev.pages]
         pages.splice(currentPage,1,...r.data.pages)
-        return persist({...prev,pages})
+        return {...prev,pages}
       })
       showToast(tp.recalcToasts.thisPage,'success')
     }catch{showToast(tp.recalcToasts.recalcError,'error')}
@@ -642,7 +636,7 @@ export default function PreviewPage({ devTools = false }) {
       const r=await axios.post('/api/layout/recalculate',{photo_items:photoItems,profile_id:layout.profile.id})
       setLayout(prev=>{
         const locked=prev.pages.slice(0,fromIdx)
-        return persist({...prev,pages:[...locked,...r.data.pages],page_logs:null})
+        return {...prev,pages:[...locked,...r.data.pages],page_logs:null}
       })
       showToast(tp.recalcToasts.compress,'success')
     }catch{showToast(tp.recalcToasts.recalcError,'error')}
@@ -656,7 +650,7 @@ export default function PreviewPage({ devTools = false }) {
     try{
       const photoItems=collectPhotos(layout.pages,0)
       const r=await axios.post('/api/layout/recalculate',{photo_items:photoItems,profile_id:layout.profile.id})
-      setLayout(prev=>persist({...prev,pages:r.data.pages,page_logs:null}))
+      setLayout(prev=> ({...prev,pages:r.data.pages,page_logs:null}))
       setHasChanges(false);setCurrentPage(0)
       showToast(tp.recalcToasts.all,'success')
     }catch{showToast(tp.recalcToasts.recalcError,'error')}
@@ -679,7 +673,7 @@ export default function PreviewPage({ devTools = false }) {
     }
     try {
       await axios.put(`/api/profiles/${layout.profile.id}`, updatedProfile)
-      setLayout(prev => persist({ ...prev, profile: updatedProfile }))
+      setLayout(prev => ({ ...prev, profile: updatedProfile }))
       showToast(`Layout "${newPT.label}" salvato nel profilo`, 'success')
     } catch {
       showToast('Errore salvataggio layout', 'error')
@@ -743,16 +737,12 @@ export default function PreviewPage({ devTools = false }) {
 
   // Load a project from the modal
   const handleProjectLoad = (projectData) => {
-    setLayout({
+    resetDocument({
       album:     projectData.album,
       profile:   projectData.profile,
       pages:     projectData.pages,
       locations: projectData.locations || [],
-    })
-    if (projectData.photo_transforms) {
-      setPhotoTransforms(projectData.photo_transforms)
-      originalTransformsRef.current = projectData.photo_transforms
-    }
+    }, projectData.photo_transforms || {})
     setCurrentPage(projectData.current_page ?? 0)
     setHasChanges(false)
     // reload album assets for the picker
@@ -1002,7 +992,7 @@ export default function PreviewPage({ devTools = false }) {
         {/* Top bar: prev/next + spread toggle + add/remove page — one compact line */}
         <div style={{
           display:'flex', alignItems:'center', justifyContent:'space-between',
-          padding:'6px 12px', flexShrink:0, gap:6,
+          padding:'6px 12px', flexShrink:0, gap:6, flexWrap:'wrap',
           borderBottom:'1px solid var(--border)', background:'var(--bg2)',
         }}>
           <button className="btn btn-ghost" style={{fontSize:12,padding:'4px 10px'}}
@@ -1020,7 +1010,13 @@ export default function PreviewPage({ devTools = false }) {
               }
             }} disabled={currentPage<=-1}>{tp.prevBtn}</button>
 
-          <div style={{display:'flex',alignItems:'center',gap:6,flex:1,justifyContent:'center'}}>
+          <div style={{display:'flex',alignItems:'center',gap:6,flex:'1 1 auto',justifyContent:'center',flexWrap:'wrap'}}>
+            <div role="group" aria-label={tp.historyLabel} style={{display:'flex',gap:3}}>
+              <button className="btn btn-sm" title={tp.undoHint} aria-label={tp.undoHint}
+                disabled={!canUndo || historyBusy} onClick={runUndo}>↶ {tp.undo}</button>
+              <button className="btn btn-sm" title={tp.redoHint} aria-label={tp.redoHint}
+                disabled={!canRedo || historyBusy} onClick={runRedo}>↷ {tp.redo}</button>
+            </div>
             <span className="text-sm font-mono text-muted" style={{minWidth:90,textAlign:'center'}}>
               {currentPage===-1?tp.coverFronte:currentPage===pages.length?tp.coverQuarta:tp.pageOf(currentPage+1, pages.length)}
             </span>
@@ -1147,10 +1143,9 @@ export default function PreviewPage({ devTools = false }) {
                       page={leftPage} pageIdx={leftIdx}
                       profile={profile} allPageTypes={allPageTypes}
                       photoAspects={photoAspects} photoTransforms={photoTransforms}
-                      originalTransforms={originalTransformsRef.current}
+                      originalTransforms={originalTransforms}
                       onTransformChange={onTransformChange}
-                      onSwapTransforms={onSwapTransforms}
-                      onSlotRemoved={onSlotRemoved}
+
                       onUpdatePage={p=>updatePage(leftIdx,p)}
                       onOpenPicker={openPicker} onAddCaption={addCaption}
                       onDrop={handleDropFromPanel}
@@ -1161,7 +1156,7 @@ export default function PreviewPage({ devTools = false }) {
                       assets={allAlbumAssets[leftPage?._album_idx??0]??albumAssets}
                       assetById={assetById}
                       onSaveCustomLayout={saveCustomLayout}
-                      onRemovePermanently={removePermanently}/>
+                      onRemovePermanently={(aid,si)=>removePermanently(leftIdx,si,aid)}/>
                   ) : (
                     <CoverSpreadPage
                       coverStyle={cover.inside_front||DEFAULT_COVER_INSIDE}
@@ -1183,10 +1178,9 @@ export default function PreviewPage({ devTools = false }) {
                       page={rightPage} pageIdx={rightIdx}
                       profile={profile} allPageTypes={allPageTypes}
                       photoAspects={photoAspects} photoTransforms={photoTransforms}
-                      originalTransforms={originalTransformsRef.current}
+                      originalTransforms={originalTransforms}
                       onTransformChange={onTransformChange}
-                      onSwapTransforms={onSwapTransforms}
-                      onSlotRemoved={onSlotRemoved}
+
                       onUpdatePage={p=>updatePage(rightIdx,p)}
                       onOpenPicker={openPicker} onAddCaption={addCaption}
                       onDrop={handleDropFromPanel}
@@ -1197,7 +1191,7 @@ export default function PreviewPage({ devTools = false }) {
                       assets={allAlbumAssets[rightPage?._album_idx??0]??albumAssets}
                       assetById={assetById}
                       onSaveCustomLayout={saveCustomLayout}
-                      onRemovePermanently={removePermanently}/>
+                      onRemovePermanently={(aid,si)=>removePermanently(rightIdx,si,aid)}/>
                   ) : (
                     <CoverSpreadPage
                       coverStyle={cover.inside_back||DEFAULT_COVER_INSIDE}
@@ -1223,10 +1217,9 @@ export default function PreviewPage({ devTools = false }) {
             allPageTypes={allPageTypes}
             photoAspects={photoAspects}
             photoTransforms={photoTransforms}
-            originalTransforms={originalTransformsRef.current}
+            originalTransforms={originalTransforms}
             onTransformChange={onTransformChange}
-            onSwapTransforms={onSwapTransforms}
-            onSlotRemoved={onSlotRemoved}
+
             onUpdatePage={p=>updatePage(currentPage,p)}
             onOpenPicker={openPicker}
             onAddCaption={addCaption}
@@ -1238,7 +1231,7 @@ export default function PreviewPage({ devTools = false }) {
             assets={allAlbumAssets[pages[currentPage]?._album_idx??0]??albumAssets}
             assetById={assetById}
             onSaveCustomLayout={saveCustomLayout}
-            onRemovePermanently={removePermanently}
+            onRemovePermanently={(aid,si)=>removePermanently(currentPage,si,aid)}
           />
           </div>
         )}
@@ -1335,7 +1328,7 @@ export default function PreviewPage({ devTools = false }) {
     <CoverEditorModal
       cover={layout.profile?.cover}
       onChange={newCover=>{
-        setLayout(prev=>persist({...prev,profile:{...prev.profile,cover:newCover}}))
+        setLayout(prev=> ({...prev,profile:{...prev.profile,cover:newCover}}))
         setHasChanges(true)
       }}
       onClose={()=>setCoverEditOpen(false)}
@@ -1350,3 +1343,4 @@ export default function PreviewPage({ devTools = false }) {
     </div>
   )
 }
+

@@ -16,8 +16,13 @@ Keep the upstream MIT license and stock Immich server. Work on the studio-next b
 5. **Print preflight** — real original dimensions, effective DPI after crop, margins/bleed, safe zones, trim, cover/spine and paper profiles. Audit the original-image path: upstream get_asset_original currently attempts a preview first. Verify final exports against printer requirements.
 6. **Ordering** — provider abstraction; evaluate Lulu and other print services for photo-quality output and calendars, quote and shipping, explicit approval before submitting an order, sandbox testing, status/tracking. Only publish finished print files as required by the provider with limited-lived access; never expose the Immich library or credentials.
 
+## Development progress
+- Added opt-in local curation with an album photo budget, date diversity and thumbnail quality scoring; six backend unit tests.
+- Added an in-session document history to the existing editor: 50 undo/redo steps, keyboard shortcuts, coalesced crop gestures, and crop remapping when photos, slots or pages move. Eight frontend unit tests. Existing project saving and PDF export still use the current document. This is the editor foundation; a full layout redesign, persistent version history and AI providers remain future work.
+
 ## Quality gates
 - Unit tests and integration tests with demo/sample assets.
 - Visual and accessibility checks for desktop/tablet, and reliable PDF preflight.
 - Test deployment from the fork; keep upstream main untouched until reviewed.
 - No claims of AI model integration, production print readiness, or successful real-world orders without verification.
+

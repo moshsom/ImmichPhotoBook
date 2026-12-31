@@ -42,7 +42,7 @@ export function autoNameSlots(slots, orientation) {
 
 export default function EditablePage({ page, pageIdx, profile, allPageTypes,
                         photoAspects, photoTransforms, originalTransforms,
-                        onTransformChange, onSwapTransforms, onSlotRemoved,
+                        onTransformChange,
                         onUpdatePage, onOpenPicker, onAddCaption,
                         onDrop, maxW=570, onPhotoClick, onAddMap, isActive=false, zoomFactor=1,
                         fixedScale=null,
@@ -109,7 +109,6 @@ export default function EditablePage({ page, pageIdx, profile, allPageTypes,
     const ni=page.items.map(i=>({...i}))
     const tmp=ni[fromIdx].item;ni[fromIdx]={...ni[fromIdx],item:ni[toIdx].item};ni[toIdx]={...ni[toIdx],item:tmp}
     onUpdatePage({...page,items:ni})
-    onSwapTransforms?.(`${pageIdx}_${fromIdx}`,`${pageIdx}_${toIdx}`)
   }
 
   const removeSlot=(slotIdx)=>{
@@ -145,7 +144,6 @@ export default function EditablePage({ page, pageIdx, profile, allPageTypes,
     setEditPhotoSlot(null)
     onUpdatePage({...page,items:newItems,page_type_id:'custom',
       page_type:{id:'custom',label:'Custom',slots:newItems.map(i=>i.slot)}})
-    onSlotRemoved?.(pageIdx, slotIdx, items.length)
   }
 
   const removeItem=(slotIdx)=>
@@ -540,7 +538,7 @@ export default function EditablePage({ page, pageIdx, profile, allPageTypes,
                     {icon:'🔄', label:tp.changePhoto, action:()=>{ onOpenPicker(pageIdx,slotIdx); setSlotMenu(null) }},
                     {icon:'💬', label:tp.addCaption, action:()=>{ onAddCaption(pageIdx,slotIdx); setSlotMenu(null) }},
                     {icon:'🗑️', label:tp.removePhoto, action:()=>{ removeItem(slotIdx); setSlotMenu(null) }, danger:true},
-                    {icon:'⛔', label:tp.removePermFromAlbum, action:()=>{ const aid=item.asset_id; removeItem(slotIdx); onRemovePermanently?.(aid); setSlotMenu(null) }, danger:true},
+                    {icon:'⛔', label:tp.removePermFromAlbum, action:()=>{ const aid=item.asset_id; onRemovePermanently?.(aid,slotIdx); setSlotMenu(null) }, danger:true},
                   ])
                 }}>⋮</button>
               )}
@@ -918,3 +916,4 @@ export default function EditablePage({ page, pageIdx, profile, allPageTypes,
     </>
   )
 }
+

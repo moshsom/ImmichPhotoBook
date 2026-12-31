@@ -583,6 +583,11 @@ export default {
     exportPdf:    '📄 Export PDF',
     exportSvg:    '🎨 Export SVG / Illustrator',
     svgHint:      'ZIP compatible with Illustrator, Scribus, InDesign',
+    historyLabel: 'Edit history',
+    undo:         'Undo',
+    redo:         'Redo',
+    undoHint:     'Undo edit (Ctrl/Cmd+Z)',
+    redoHint:     'Redo edit (Ctrl/Cmd+Shift+Z)',
     keyboard:     '← → to navigate',
     pages:        (n) => `${n} pages`,
     photoCount:   (n) => `${n} photos`,
@@ -1154,3 +1159,4 @@ export default {
     customTextPlaceholder: 'Single line text…',
   },
 }
+
