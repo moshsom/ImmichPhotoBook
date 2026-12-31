@@ -82,12 +82,17 @@ function initSettings(profile) {
   }
 }
 
-export default function ExportModal({ layout, onExport, exporting, onClose, externalSettings, onSettingsChange }) {
+export default function ExportModal({ layout, onExport, exporting, onClose, externalSettings, onSettingsChange, photoTransforms={} }) {
   const t = useT(); const tp = t.preview; const te = t.export
   const [settings, setSettings_] = useState(() => externalSettings || initSettings(layout?.profile))
-  const [quality, setQuality]   = useState('hires')
+  const [quality, setQuality]   = useState('original')
+  const [report,setReport]=useState(null)
+  const [checking,setChecking]=useState(false)
+  const [preflightError,setPreflightError]=useState('')
+  const print=t.printPreflight
 
   const setSettings = (fn) => {
+    setReport(null)
     setSettings_(prev => {
       const next = typeof fn === 'function' ? fn(prev) : fn
       onSettingsChange?.(next)
@@ -128,6 +133,18 @@ export default function ExportModal({ layout, onExport, exporting, onClose, exte
   }, [exporting])
 
   const handleExport = (format) => onExport(format, quality, settings)
+  const checkPrint=async()=>{
+    setChecking(true);setPreflightError('');setReport(null)
+    try{
+      const r=await axios.post('/api/print/preflight',{
+        album_id:layout.album.id,profile_id:layout.profile.id,pages:layout.pages,photo_transforms:photoTransforms,
+        cover_override:{...(layout.profile.cover||{}),cover_paper_gsm:settings.cover_paper_gsm,spine_width_mm:settings.spine_width_mm,
+          export_as_spread:settings.export_as_spread,export_cover_separate:settings.export_cover_separate},
+        profile_override:{body_paper_gsm:settings.body_paper_gsm,export_dpi:settings.export_dpi,color_profile:settings.color_profile,crop_marks:settings.crop_marks}
+      })
+      setReport(r.data)
+    }catch{setPreflightError(print.error)}finally{setChecking(false)}
+  }
 
   const handleCancel = async () => {
     try { await axios.delete('/api/export') } catch {}
@@ -297,6 +314,7 @@ export default function ExportModal({ layout, onExport, exporting, onClose, exte
           <Section title={te.qualitySection}>
             <div style={{ display:'flex', gap:6 }}>
               {[
+                ['original',print.original,print.originalHint],
                 ['hires',   te.hiresLabel,   te.hiresHint],
                 ['preview', te.previewLabel, te.previewHint],
               ].map(([v, lbl, hint]) => (
@@ -312,11 +330,31 @@ export default function ExportModal({ layout, onExport, exporting, onClose, exte
                 </button>
               ))}
             </div>
+            {quality==='original'&&<p className="text-xs text-muted">{print.originalLimit}</p>}
             {quality === 'hires' && (
               <p style={{ fontSize:10, color:'var(--text3)', marginTop:8, fontFamily:'var(--font-mono)' }}>
                 {te.hiresWarn}
               </p>
             )}
+          </Section>
+
+          <Section title={print.title}>
+            <button className="btn btn-sm" disabled={checking||exporting} onClick={checkPrint}>{checking?print.checking:print.run}</button>
+            <p className="text-xs text-muted" style={{marginTop:6}}>{print.estimate}</p>
+            {preflightError&&<p role="alert" className="text-xs" style={{color:'#ff8e8e'}}>{preflightError}</p>}
+            {report&&<div style={{marginTop:8}}>
+              <InfoRow label={print.trim} value={report.trim_mm.join(' × ')+' mm'}/>
+              <InfoRow label={print.checked} value={report.checked+'/'+report.placements}/>
+              <InfoRow label={print.minimum} value={report.minimum_dpi!=null?report.minimum_dpi+' DPI':'—'}/>
+              <InfoRow label={print.target} value={report.target_dpi+' DPI'}/>
+              <InfoRow label={print.warnings} value={report.issues.length}/>
+              {report.demo&&<p className="text-xs text-muted">{print.demo}</p>}
+              <div style={{maxHeight:180,overflow:'auto'}}>
+                {report.issues.map((issue,i)=><p key={i} style={{fontSize:11,padding:'4px 0',borderBottom:'1px solid var(--border)',color:'var(--text2)'}}>
+                  {issue.location}: {print.codes[issue.code]||issue.code}{issue.dpi!=null?' · '+issue.dpi+' DPI':''}
+                </p>)}
+              </div>
+            </div>}
           </Section>
 
         </div>
@@ -356,8 +394,8 @@ export default function ExportModal({ layout, onExport, exporting, onClose, exte
                   {te.exportPdfBtn}
                 </button>
                 <button className="btn" style={{ flex:1, justifyContent:'center', fontSize:12 }}
-                  onClick={() => handleExport('svg')}
-                  title={te.svgNote}>
+                  disabled={quality==='original'} onClick={() => handleExport('svg')}
+                  title={quality==='original'?print.svgPreview:te.svgNote}>
                   {te.svgBtn}
                 </button>
               </>
@@ -379,3 +417,4 @@ export default function ExportModal({ layout, onExport, exporting, onClose, exte
     document.body
   )
 }
+

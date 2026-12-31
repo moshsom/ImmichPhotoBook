@@ -20,13 +20,14 @@ import os
 import tempfile
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from typing import Optional
-from PIL import Image as PILImage, ExifTags, ImageCms
+from PIL import Image as PILImage, ExifTags, ImageCms, ImageOps
 from reportlab.lib.units import mm
 from reportlab.pdfgen import canvas
 from reportlab.lib.utils import ImageReader
 from reportlab.pdfbase import pdfmetrics
 from config_loader import cfg
 from ai_designer import paper_color
+from print_preflight import element_photos, COVER_FACES
 
 logger = logging.getLogger(__name__)
 
@@ -88,26 +89,8 @@ def _mm(v: float) -> float:
 
 
 def _fix_orientation(img: PILImage.Image) -> PILImage.Image:
-    """Rotate image according to EXIF orientation tag."""
-    try:
-        exif_raw = img._getexif()
-        if not exif_raw:
-            return img
-        orient_tag = next(
-            (v for k, v in ExifTags.TAGS.items() if v == "Orientation"), None
-        )
-        if not orient_tag:
-            return img
-        orientation = exif_raw.get(orient_tag)
-        if orientation == 3:
-            return img.rotate(180, expand=True)
-        if orientation == 6:
-            return img.rotate(270, expand=True)
-        if orientation == 8:
-            return img.rotate(90, expand=True)
-    except Exception:
-        pass
-    return img
+    """Apply all EXIF orientations, including mirrored images."""
+    return ImageOps.exif_transpose(img)
 
 
 def _prepare_image(
@@ -919,6 +902,7 @@ def generate_pdf(
     on_page_progress: "callable | None" = None,
     pan_offsets: dict | None = None,
     map_cache: dict | None = None,
+    strict_images: bool = False,
 ) -> bytes:
     """
     Generate the complete photobook PDF.
@@ -1060,6 +1044,16 @@ def generate_pdf(
                     zoom  = float(el.get("photo_zoom") or 1.0)
                     photo_jobs.append((photo_id, ew_pt, eh_pt, pan_x_raw, pan_y_raw, zoom, True))
 
+    # Cover photos can be independent of the album body.
+    cover_cfg = profile.get("cover") or {}
+    for face in COVER_FACES:
+        for aid, el in element_photos(cover_cfg.get(face)):
+            ew_pt = el.get("w",40) / 100 * pw_c
+            eh_pt = el.get("h",30) / 100 * ph_c
+            if ew_pt > 0 and eh_pt > 0:
+                photo_jobs.append((aid,ew_pt,eh_pt,float(el.get("photo_pan_x") or 0),
+                    float(el.get("photo_pan_y") or 0),float(el.get("photo_zoom") or 1),True))
+
     # Deduplicate by cache key (includes pan+zoom so edits produce distinct cached images)
     seen_keys: set = set()
     unique_jobs: list[tuple] = []
@@ -1105,6 +1099,9 @@ def generate_pdf(
                 n_done += 1
                 if on_page_progress:
                     on_page_progress(n_done, n_jobs + len(pages))
+
+    if strict_images and len(processed_cache)!=n_jobs:
+        raise ValueError("One or more original photos failed to render; export stopped rather than leaving blank frames.")
 
     # Raw cache no longer needed — free memory
     photo_cache.clear()
@@ -1179,8 +1176,8 @@ def generate_pdf(
             cv_body = canvas.Canvas(tmp_path, pagesize=(pw, ph))
             cv_body.setTitle(album.get("albumName", "Fotolibro"))
             cv_body._doc._catalog.setPageLayout('TwoPageRight')
-            body_ctr = _render_body_pages(cv_body, 1)
-            if duplex and body_ctr % 2 != 0:
+            body_ctr = _render_body_pages(cv_body, 2)
+            if duplex and len(pages) % 2 != 0:
                 cv_body.showPage()
             cv_body.save()
             with open(tmp_path, "rb") as f:

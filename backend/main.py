@@ -20,7 +20,9 @@ from layout_engine import (build_flow, generate_layout, extract_gps_locations,
                            default_slot_grid, rebuild_flow_from_photos)
 from smart_layout import smart_generate_layout, smart_extract_gps, apply_config, _DEFAULTS as SMART_DEFAULTS
 from map_generator import generate_map_image
-from pdf_generator import generate_pdf, PAGE_SIZES_MM
+from pdf_generator import generate_pdf, PAGE_SIZES_MM, _parse_page_size
+from print_preflight import (asset_ids_for_print, print_placements, resolution_report, metadata_dimensions,
+    source_dimensions, MAX_ORIGINAL_CACHE_BYTES, MAX_SINGLE_ORIGINAL_BYTES, PT_PER_MM)
 from svg_exporter import generate_svg_zip
 
 logging.basicConfig(level=logging.INFO)
@@ -938,6 +940,69 @@ async def _fetch_photos(asset_ids: set, hires: bool = False) -> dict:
     logger.info(f"Fetch done: {len(photo_cache)}/{total}")
     return photo_cache
 
+def _export_profile(req):
+    if Path(req.profile_id).name != req.profile_id:
+        raise HTTPException(422, "Invalid profile")
+    path = PROFILES_DIR / f"{req.profile_id}.json"
+    if not path.exists():
+        raise HTTPException(404, "Profile not found")
+    profile = json.loads(path.read_text())
+    if req.cover_override is not None:
+        profile["cover"] = req.cover_override
+    if req.profile_override:
+        for key in ("body_paper_gsm","export_dpi","color_profile","crop_marks"):
+            if key in req.profile_override:
+                profile[key] = req.profile_override[key]
+    return profile
+
+def _print_report(req,profile,dimensions):
+    w,h = _parse_page_size(profile.get("page_size","20x30"))
+    if profile.get("orientation")=="landscape":
+        w,h=h,w
+    placements,issues=print_placements(req.pages,profile,req.photo_transforms,w*PT_PER_MM,h*PT_PER_MM)
+    result=resolution_report(placements,dimensions,int(profile.get("export_dpi") or 300),issues)
+    result.update({"trim_mm":[w,h],"bleed_mm":profile.get("bleed_mm",3) if profile.get("bleed") else 0})
+    return result
+
+@app.post("/api/print/preflight")
+async def print_preflight(req: ExportRequest, _rl: None=Depends(rl_generate)):
+    profile=_export_profile(req)
+    album=await ic.get_album_detail(req.album_id)
+    by_id={a["id"]:a for a in album.get("assets",[]) if a.get("id")}
+    ids=asset_ids_for_print(req.pages,profile)
+    dimensions={aid:metadata_dimensions(by_id.get(aid,{})) for aid in ids}
+    # Fetch missing details from other albums or when album metadata is incomplete.
+    missing=[aid for aid in ids if not dimensions[aid]][:200]
+    semaphore=asyncio.Semaphore(6)
+    async def check(aid):
+        async with semaphore:
+            try:
+                dimensions[aid]=metadata_dimensions(await ic.get_asset_detail(aid))
+            except Exception:
+                pass
+    await asyncio.gather(*(check(aid) for aid in missing))
+    return {**_print_report(req,profile,dimensions),"source":"metadata_estimate","demo":_DEMO_MODE}
+
+async def _fetch_print_originals(ids):
+    cache={}
+    dimensions={}
+    total=0
+    for index,aid in enumerate(sorted(ids)):
+        _check_cancel()
+        try:
+            raw,_=await ic.get_asset_print_original(aid)
+            if len(raw)>MAX_SINGLE_ORIGINAL_BYTES or total+len(raw)>MAX_ORIGINAL_CACHE_BYTES:
+                raise ValueError("Original photo export exceeds the memory budget; split the book or use preview quality.")
+            dimensions[aid]=await asyncio.to_thread(source_dimensions,raw)
+        except ValueError:
+            raise
+        except Exception:
+            raise ValueError("An original photo could not be downloaded or decoded. Export stopped.")
+        cache[aid]=raw
+        total+=len(raw)
+        _set_progress(10+int((index+1)/max(len(ids),1)*60),f"Original photos {index+1}/{len(ids)}")
+    return cache,dimensions
+
 @app.post("/api/export")
 async def export_book(req: ExportRequest, _rl: None = Depends(rl_export)):
     global _export_cancel
@@ -951,36 +1016,26 @@ async def export_book(req: ExportRequest, _rl: None = Depends(rl_export)):
         except Exception as e:
             raise HTTPException(502, f"Immich error: {e}")
 
-        path = PROFILES_DIR / f"{req.profile_id}.json"
-        if not path.exists():
-            raise HTTPException(404, "Profile not found")
-        profile = json.loads(path.read_text())
-        # Apply live cover config from frontend (unsaved editor changes)
-        if req.cover_override is not None:
-            profile['cover'] = req.cover_override
-        # Apply hot-editable profile fields from export modal
-        if req.profile_override:
-            ALLOWED_PROFILE_OVERRIDES = {"body_paper_gsm", "export_dpi", "color_profile", "crop_marks"}
-            for k, v in req.profile_override.items():
-                if k in ALLOWED_PROFILE_OVERRIDES:
-                    profile[k] = v
-
-        # Collect asset IDs from all pages (photos in slots + divider best_photo_id)
-        asset_ids = set()
-        for page in req.pages:
-            for item_data in page.get("items", []):
-                item = item_data.get("item")
-                if item and item.get("type") == "photo":
-                    asset_ids.add(item["asset_id"])
-            if page.get("_album_divider"):
-                pid = page.get("_album_info", {}).get("best_photo_id")
-                if pid:
-                    asset_ids.add(pid)
-
+        profile = _export_profile(req)
+        asset_ids = asset_ids_for_print(req.pages,profile)
+        original_report = None
         _set_progress(8, f"Download {len(asset_ids)} foto…")
         _check_cancel()
-        hires = (req.quality != "preview")
-        photo_cache = await _fetch_photos(asset_ids, hires=hires)
+        if req.quality=="original":
+            if req.format!="pdf":
+                raise HTTPException(422,"Original-quality mode is available for PDF only")
+            try:
+                photo_cache,dimensions=await _fetch_print_originals(asset_ids)
+                original_report=_print_report(req,profile,dimensions)
+            except ValueError as e:
+                raise HTTPException(422,str(e))
+        else:
+            hires = req.quality != "preview"
+            photo_cache = await _fetch_photos(asset_ids, hires=hires)
+        print_headers = {}
+        if original_report:
+            print_headers["X-Print-Warnings"]=str(len(original_report["issues"]))
+            print_headers["X-Print-Min-DPI"]=str(original_report["minimum_dpi"] or 0)
         _check_cancel()
 
         _set_progress(72, "Generazione mappa GPS…")
@@ -1066,6 +1121,7 @@ async def export_book(req: ExportRequest, _rl: None = Depends(rl_export)):
                         on_page_progress=_pdf_progress,
                         pan_offsets=req.photo_transforms,
                         map_cache=map_cache,
+                        strict_images=req.quality=="original",
                     )
                 ),
                 timeout=pdf_timeout,
@@ -1098,12 +1154,12 @@ async def export_book(req: ExportRequest, _rl: None = Depends(rl_export)):
             buf.seek(0)
             return Response(
                 buf.read(), media_type="application/zip",
-                headers={"Content-Disposition": f'attachment; filename="{album_slug}_export.zip"'}
+                headers={"Content-Disposition": f'attachment; filename="{album_slug}_export.zip"',**print_headers}
             )
 
         return Response(
             pdf_bytes, media_type="application/pdf",
-            headers={"Content-Disposition": f'attachment; filename="{album_slug}.pdf"'}
+            headers={"Content-Disposition": f'attachment; filename="{album_slug}.pdf"',**print_headers}
         )
 
     except HTTPException:

@@ -193,6 +193,14 @@ def _build_page_svg(
     photo_layer.set("id", "photos")
     photo_layer.set(f"{{{INKSCAPE_NS}}}label", "Foto")
 
+    # Freeform pages use ordered groups so caption/photo layering matches PDF.
+    frame_groups = {}
+    if not is_title_page and page.get("_studio_freeform"):
+        for si, item_data in enumerate(page.get("items", [])):
+            group = ET.SubElement(photo_layer, f"{{{SVG_NS}}}g")
+            group.set("id", f"frame-{page_num}-{si}")
+            frame_groups[si] = group
+
     if is_title_page:
         # Map image on title page
         if map_image:
@@ -238,6 +246,7 @@ def _build_page_svg(
     else:
         # Photo page slots
         for si, item_data in enumerate(page.get("items", [])):
+            parent = frame_groups.get(si, photo_layer)
             slot = item_data.get("slot", {"x": 0, "y": 0, "w": 100, "h": 100})
             item = item_data.get("item")
             r = _slot_rect(slot, pw_mm, ph_mm, margin_mm, gap_mm)
@@ -247,8 +256,10 @@ def _build_page_svg(
             rh = _mm(r["h"])
 
             if not item:
+                if frame_groups:
+                    continue
                 # Empty slot placeholder
-                rect = ET.SubElement(photo_layer, f"{{{SVG_NS}}}rect")
+                rect = ET.SubElement(parent, f"{{{SVG_NS}}}rect")
                 rect.set("x", f"{rx:.2f}"); rect.set("y", f"{ry:.2f}")
                 rect.set("width", f"{rw:.2f}"); rect.set("height", f"{rh:.2f}")
                 rect.set("fill", "#d8d5ce")
@@ -298,7 +309,7 @@ def _build_page_svg(
                     img_x = rx - pan_x * overflow_x
                     img_y = ry - pan_y * overflow_y
 
-                    img_el = ET.SubElement(photo_layer, f"{{{SVG_NS}}}image")
+                    img_el = ET.SubElement(parent, f"{{{SVG_NS}}}image")
                     img_el.set("x", f"{img_x:.2f}"); img_el.set("y", f"{img_y:.2f}")
                     img_el.set("width", f"{base_w:.2f}"); img_el.set("height", f"{base_h:.2f}")
                     img_el.set("clip-path", f"url(#{clip_id})")
@@ -308,11 +319,11 @@ def _build_page_svg(
                     img_el.set("data-asset-id", asset_id)
             else:
                 # Placeholder
-                ph_rect = ET.SubElement(photo_layer, f"{{{SVG_NS}}}rect")
+                ph_rect = ET.SubElement(parent, f"{{{SVG_NS}}}rect")
                 ph_rect.set("x", f"{rx:.2f}"); ph_rect.set("y", f"{ry:.2f}")
                 ph_rect.set("width", f"{rw:.2f}"); ph_rect.set("height", f"{rh:.2f}")
                 ph_rect.set("fill", "#c8c5be")
-                ph_txt = ET.SubElement(photo_layer, f"{{{SVG_NS}}}text")
+                ph_txt = ET.SubElement(parent, f"{{{SVG_NS}}}text")
                 ph_txt.set("x", f"{rx + rw/2:.2f}"); ph_txt.set("y", f"{ry + rh/2:.2f}")
                 ph_txt.set("text-anchor", "middle"); ph_txt.set("dominant-baseline", "middle")
                 ph_txt.set("font-size", "12"); ph_txt.set("fill", "#888")
@@ -326,6 +337,7 @@ def _build_page_svg(
 
         profile_cs = profile.get("caption_style") or {}
         for si, item_data in enumerate(page.get("items", [])):
+            parent = frame_groups.get(si, text_layer)
             item = item_data.get("item")
             if not item or item["type"] != "caption":
                 continue
@@ -346,7 +358,7 @@ def _build_page_svg(
             lh_mult  = float(cs.get("lineHeight", 1.45) or 1.45)
 
             if bg_color and bg_color != "transparent":
-                bg_el = ET.SubElement(text_layer, f"{{{SVG_NS}}}rect")
+                bg_el = ET.SubElement(parent, f"{{{SVG_NS}}}rect")
                 bg_el.set("x", f"{rx:.2f}"); bg_el.set("y", f"{ry:.2f}")
                 bg_el.set("width", f"{rw:.2f}"); bg_el.set("height", f"{rh:.2f}")
                 bg_el.set("fill", bg_color)
@@ -366,7 +378,7 @@ def _build_page_svg(
             txt_anchor = "middle" if align == "center" else ("end" if align == "right" else "start")
             txt_x = inner_x + inner_w / 2 if align == "center" else (rx + rw - pad_x if align == "right" else inner_x)
 
-            txt = ET.SubElement(text_layer, f"{{{SVG_NS}}}text")
+            txt = ET.SubElement(parent, f"{{{SVG_NS}}}text")
             txt.set("x", f"{txt_x:.2f}")
             txt.set("y", f"{ry + pad_top + font_size:.2f}")
             txt.set("text-anchor", txt_anchor)

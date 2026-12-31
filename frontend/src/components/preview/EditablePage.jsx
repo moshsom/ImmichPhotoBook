@@ -9,6 +9,8 @@ import MapSlot from './MapSlot'
 import LayoutPickerDropdown from './LayoutPickerDropdown'
 import EditorialLayoutPicker from './EditorialLayoutPicker'
 import { pagePaper } from '../../utils/studioDesign'
+import FreeformFrames from './FreeformFrames'
+import {moveLayer} from '../../utils/freeformFrames'
 import { DividerCanvas, DividerEditorModal, migrateDividerStyle } from '../../components/DividerEditor'
 import { DEFAULT_COVER_CONFIG } from '../../components/CoverConfig'
 
@@ -71,13 +73,28 @@ export default function EditablePage({ page, pageIdx, profile, allPageTypes,
   const [dragOverIdx,setDragOverIdx]=useState(null)
   const [editCaptionIdx,setEditCaptionIdx]=useState(null)
   const [captionToolbarMore,setCaptionToolbarMore]=useState(false)
-  const [syncToImmich,setSyncToImmich]=useState(true)
+  const [syncToImmich,setSyncToImmich]=useState(false)
   const [showSymbols,setShowSymbols]=useState(false)
   const textareaRef=useRef(null)
   const [editPhotoSlot,setEditPhotoSlot]=useState(null)
   const [editMapSlot,setEditMapSlot]=useState(null)
   const [slotMenu,setSlotMenu]=useState(null) // {x,y,yAbove,title,items:[{icon,label,action,color,danger}]}
   const [dividerEditOpen,setDividerEditOpen]=useState(false)
+  const [frameMode,setFrameMode]=useState(false)
+  const [frameIndex,setFrameIndex]=useState(0)
+  const [frameDraft,setFrameDraft]=useState(null)
+  const commitFrames=items=>onUpdatePage({...page,items,_studio_freeform:true,page_type_id:'custom',
+    page_type:{id:'custom',label:'Custom',slots:items.map(i=>i.slot)}})
+  const reorderFrame=step=>{
+    const next=frameIndex+step
+    const items=moveLayer(page.items,frameIndex,next)
+    if(items!==page.items){commitFrames(items);setFrameIndex(next)}
+  }
+  const addFreeFrame=()=>{
+    const items=[...page.items,{slot:{x:30,y:30,w:40,h:40},item:null}]
+    commitFrames(items);setFrameIndex(items.length-1)
+  }
+  useEffect(()=>{setFrameMode(false);setFrameIndex(0);setFrameDraft(null)},[pageIdx])
 
   const openSlotMenu=(e, title, items)=>{
     e.stopPropagation()
@@ -101,7 +118,7 @@ export default function EditablePage({ page, pageIdx, profile, allPageTypes,
   useEffect(()=>{
     if(editCaptionIdx!==null){
       const it=page.items[editCaptionIdx]?.item
-      setSyncToImmich(!!it?.for_asset_id)
+      setSyncToImmich(false)
       setShowSymbols(false)
     }
   },[editCaptionIdx])
@@ -309,7 +326,7 @@ export default function EditablePage({ page, pageIdx, profile, allPageTypes,
     <>
     <div ref={containerRef} style={{width:'100%',display:'flex',flexDirection:'column',alignItems:'center'}}>
       {/* Page type switcher — custom picker with hover mini-preview */}
-      {allPageTypes.length>0&&(
+      {!frameMode&&allPageTypes.length>0&&(
         <div style={{display:'flex',gap:6,alignItems:'center',marginBottom:8,flexShrink:0}}>
           <span className="text-xs text-muted" style={{flexShrink:0}}>Layout:</span>
           <LayoutPickerDropdown
@@ -329,8 +346,23 @@ export default function EditablePage({ page, pageIdx, profile, allPageTypes,
         </div>
       )}
 
-      <EditorialLayoutPicker key={pageIdx} page={page} pageIdx={pageIdx} profile={profile}
-        photoAspects={photoAspects} photoTransforms={photoTransforms} onUpdatePage={onUpdatePage}/>
+      {!frameMode&&<EditorialLayoutPicker key={pageIdx} page={page} pageIdx={pageIdx} profile={profile}
+        photoAspects={photoAspects} photoTransforms={photoTransforms} onUpdatePage={onUpdatePage}/>}
+      <div style={{display:'flex',gap:5,alignItems:'center',flexWrap:'wrap',justifyContent:'center',marginBottom:8}}>
+        <button className={'btn btn-sm '+(frameMode?'btn-primary':'')} aria-pressed={frameMode} onClick={()=>{
+          setFrameMode(v=>!v);setFrameDraft(null);setEditCaptionIdx(null);setEditPhotoSlot(null);setEditMapSlot(null)
+        }}>{frameMode?t.freeform.done:t.freeform.title}</button>
+        {frameMode&&<>
+          <button className="btn btn-sm" onClick={addFreeFrame}>{t.freeform.add}</button>
+          <select aria-label={t.freeform.layer} value={Math.min(frameIndex,page.items.length-1)} onChange={e=>setFrameIndex(Number(e.target.value))}
+            style={{maxWidth:140,fontSize:11,background:'var(--bg3)',color:'var(--text)',border:'1px solid var(--border)'}}>
+            {page.items.map((entry,i)=><option value={i} key={i}>{t.freeform.frame} {i+1} · {entry.item?.type||t.freeform.empty}</option>)}
+          </select>
+          <button className="btn btn-sm" disabled={frameIndex<=0} onClick={()=>reorderFrame(-1)}>{t.freeform.back}</button>
+          <button className="btn btn-sm" disabled={frameIndex>=page.items.length-1} onClick={()=>reorderFrame(1)}>{t.freeform.forward}</button>
+          <span className="text-xs text-muted">{t.freeform.hint}</span>
+        </>}
+      </div>
       {/* Page canvas */}
       {(
       <div style={{width:W,height:H,
@@ -388,7 +420,7 @@ export default function EditablePage({ page, pageIdx, profile, allPageTypes,
         })()}
 
         {(page?.items||[]).map((id,slotIdx)=>{
-          const slot=id.slot||{x:0,y:0,w:100,h:100}
+          const slot=(frameMode&&frameDraft?.index===slotIdx?frameDraft.slot:id.slot)||{x:0,y:0,w:100,h:100}
           const item=id.item
           const r=slotRect(slot,pw,ph,profile,scale,pageIdx+2)
           const panKey=`${pageIdx}_${slotIdx}`
@@ -400,7 +432,7 @@ export default function EditablePage({ page, pageIdx, profile, allPageTypes,
           const isDragSrc=dragFromIdx===slotIdx
           const isDragTgt=dragOverIdx===slotIdx
           const isCaptionEdit=editCaptionIdx===slotIdx
-          const canDrag=!!item&&!isPhotoEdit&&!isMapEdit&&!isCaptionEdit
+          const canDrag=!frameMode&&!!item&&!isPhotoEdit&&!isMapEdit&&!isCaptionEdit
           const outlineColor=isPhotoEdit||isMapEdit?'#6a8fd8':mismatch?'#e05050':isDragTgt?'var(--gold)':'transparent'
           const outlineStyle=isDragTgt?'2px dashed':'3px solid'
 
@@ -430,7 +462,7 @@ export default function EditablePage({ page, pageIdx, profile, allPageTypes,
                 position:'absolute',left:r.x,top:r.y,width:r.w,height:r.h,
                 overflow:'hidden',boxSizing:'border-box',
                 outline:`${outlineStyle} ${outlineColor}`,outlineOffset:'-3px',
-                zIndex:isDragSrc||isDragTgt?5:isPhotoEdit?8:1,
+                zIndex:frameMode?1:isDragSrc||isDragTgt?5:isPhotoEdit?8:1,
               }}>
 
               {/* Empty slot — ＋ opens picker directly, ⋮ opens full menu */}
@@ -860,9 +892,10 @@ export default function EditablePage({ page, pageIdx, profile, allPageTypes,
         })}
 
         {/* Slot dividers */}
-        <SlotDividers items={page.items} pw={pw} ph={ph} profile={profile} scale={scale} pageNum={pageIdx+2}
-          onUpdateItems={newItems=>onUpdatePage({...page,items:newItems,page_type_id:'custom',
-            page_type:{id:'custom',label:'Custom',slots:newItems.map(i=>i.slot)}})}/>
+        {!frameMode&&<SlotDividers items={page.items} pw={pw} ph={ph} profile={profile} scale={scale} pageNum={pageIdx+2}
+          onUpdateItems={newItems=>onUpdatePage({...page,items:newItems,page_type_id:'custom',page_type:{id:'custom',label:'Custom',slots:newItems.map(i=>i.slot)}})}/>}
+        {frameMode&&<FreeformFrames items={page.items} pw={pw} ph={ph} profile={profile} scale={scale} pageNum={pageIdx+2}
+          index={Math.min(frameIndex,page.items.length-1)} onSelect={setFrameIndex} onDraft={setFrameDraft} onCommit={commitFrames}/>}
       </div>
       )}
     </div>

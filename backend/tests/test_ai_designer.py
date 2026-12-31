@@ -57,3 +57,15 @@ class ExportThemeTests(unittest.TestCase):
         root=ET.fromstring(svg)
         rect=root.find(f"{{{SVG_NS}}}g[@id='background']/{{{SVG_NS}}}rect")
         self.assertEqual(rect.get("fill"),"#224466")
+
+    def test_svg_freeform_layer_order(self):
+        import xml.etree.ElementTree as ET
+        from svg_exporter import _build_page_svg, SVG_NS
+        slot={"x":0,"y":0,"w":100,"h":100}
+        page={"_studio_freeform":True,"items":[{"slot":slot,"item":{"type":"caption","text":"Behind"}},
+            {"slot":slot,"item":{"type":"photo","asset_id":"missing"}}]}
+        root=ET.fromstring(_build_page_svg(2,page,{}, {}, {}, 0,210,297,5,3))
+        photos=root.find(f"{{{SVG_NS}}}g[@id='photos']")
+        frames=list(photos)
+        self.assertEqual([frame.get("id") for frame in frames],["frame-2-0","frame-2-1"])
+        self.assertTrue(any(elem.text=="Behind" for elem in frames[0].iter()))

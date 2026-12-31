@@ -729,9 +729,13 @@ export default function PreviewPage({ devTools = false }) {
       const ext = format==='svg' ? '_svg.zip' : isCoverSeparate ? '_export.zip' : '.pdf'
       a.download=`${layout.album.albumName||'fotolibro'}${ext}`
       a.click(); URL.revokeObjectURL(url)
-      showToast(format==='svg'?tp.svgDownloaded:tp.pdfDownloaded,'success')
+      const printWarnings=Number(r.headers['x-print-warnings']||0)
+      showToast((format==='svg'?tp.svgDownloaded:tp.pdfDownloaded)+(printWarnings?' · '+printWarnings+' '+t.printPreflight.warnings:''),
+        printWarnings?'warning':'success')
     }catch(e){
-      if(e?.response?.status !== 499) showToast(tp.exportError,'error')
+      let detail=''
+      try{detail=JSON.parse(await e.response.data.text()).detail}catch{}
+      if(e?.response?.status !== 499) showToast(tp.exportError+(typeof detail==='string'?' · '+detail:''),'error')
     }
     finally{setExporting(false)}
   }
@@ -949,7 +953,7 @@ export default function PreviewPage({ devTools = false }) {
         {exportModalOpen && (
           <ExportModal layout={layout} onExport={exportBook} exporting={exporting}
             onClose={()=>setExportModalOpen(false)}
-            externalSettings={exportSettings} onSettingsChange={setExportSettings}/>
+            externalSettings={exportSettings} onSettingsChange={setExportSettings} photoTransforms={photoTransforms}/>
         )}
 
         </>)}
