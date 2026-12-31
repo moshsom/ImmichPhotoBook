@@ -9,13 +9,16 @@ from unittest.mock import AsyncMock, patch
 from fastapi import HTTPException
 
 import ai_provider
-import main
 from ai_designer import DesignPlan, LookRequest, plan_look
 from ai_planner import PhotoPlanRequest, plan_photos
 from ai_provider import AIError, photo_provider, provider, strict_schema, vision_provider
 from ai_vision import VisualAssessment, VisualPlanRequest, plan_visual_photos
 from studio_project import Look
 from test_ai_vision import NOTE, assets, image_bytes
+
+# The server makes its folders in /data when it loads; a test machine may not allow that.
+with patch("pathlib.Path.mkdir"):
+    import main
 
 KEY = "sk-secret-0123456789"
 LOOK = Look(name="Sea").model_dump()
