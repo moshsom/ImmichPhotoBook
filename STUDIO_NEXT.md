@@ -33,9 +33,17 @@ Keep the upstream MIT license and stock Immich server. Work on the studio-next b
 - Added freeform frame editing: pointer/touch movement, eight resize handles, snap guides for page and peer edges/centers, keyboard nudging, layer selection and ordering, and independent new frames. Gesture changes commit once to undo history, preserve existing image references/crops, and render in ordered layers in SVG/PDF. Caption synchronization back to Immich is off by default. Added export preflight (metadata-based estimated effective DPI, invalid and empty frames, letterbox, bleed and page count warnings), optional-by-quality actual original PDF export with a 512 MB source budget, exact original dimension checks, fail-on-image-render-error behavior, and independent cover photo collection/preprocessing. Separate body export now uses consistent duplex parity. Tests cover frame bounds, undo crop identity, SVG layer order, DPI geometry, EXIF, original cover image output and strict failures (62 total). Printer-specific validation and visual browser checks are still required.
 
 ### Enable optional AI in Coolify
+- Pick one: `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` or a private Ollama server. Add it to the environment variables of the resource and redeploy. The first one that is set up is used, in that order; `STUDIO_AI_PROVIDER=anthropic|openai|ollama` decides when several are.
+- API use is billed by the provider, separately from a chat subscription. Set a low spending limit there. `STUDIO_ANTHROPIC_MODEL` and `STUDIO_OPENAI_MODEL` replace the default model, for example with a cheaper one.
+- With a key, "Describe a look" sends the typed words and up to three color values, and the book designer sends the typed words and layout counts. Photos and photo details stay on the server.
+- The AI photo planner sends dates, favorites, captions and recognized names, and small copies of up to 24 photos when visual review is ticked. With Anthropic or OpenAI it stays off until `STUDIO_AI_SEND_PHOTOS=true`.
+- Keys are never logged or returned. A failed request shows a plain reason (key, credit, busy, model name) and the look is matched to the words instead.
+- All providers share `backend/ai_provider.py`; answers are validated the same way for each.
+
+With Ollama:
 - Keep the separate Ollama service private on the Docker network. Install a model that supports structured JSON output. Do not expose Ollama publicly.
 - Set `STUDIO_OLLAMA_URL=http://ollama:11434` (or the reachable private service address) and `STUDIO_OLLAMA_MODEL=<your-installed-model-name>` on the PhotoBook container. Restart it.
-- Without a model name the AI planner is disabled. No external provider is selected by default. The configured URL is where the metadata goes, so use a trusted local instance.
+- Without a model name or a key, AI is off. The configured URL is where the metadata goes, so use a trusted local instance.
 - For visual review also set `STUDIO_OLLAMA_VISION_MODEL=<your-installed-vision-model>`. Use a vision-capable Ollama model that accepts images and structured JSON. A text-only model cannot inspect photos. Visual review is separately opt-in per request; the UI shows progress and cancellation. The server runs at most one visual job per process to avoid overwhelming the GPU/CPU. On slower hardware start with a handful of photos. Polling avoids long single HTTP requests; restarting the container discards in-flight jobs.
 - The picker is available for one selected book album or a calendar album, with explicit thumbnail review. Existing book generation builds the pages from the shortlist, and manual layout changes remain available.
 
@@ -68,8 +76,8 @@ Keep the upstream MIT license and stock Immich server. Work on the studio-next b
 ### Designed calendars, cards, prints and book covers
 - Calendars, cards and wall prints share one editor (`frontend/src/studio/`). Picking albums is enough: the server drops screenshots and near-duplicates, ranks the photos, finds faces and main colors, and the browser deals photos to the month they were taken in and lays out every page.
 - `buildScene()` turns a page into rectangles, paths, photos and lines of text in points. `SceneView.jsx` draws that list on screen and `backend/scene_pdf.py` draws the same list in the PDF, with the same bundled fonts (`backend/print_fonts`, SIL OFL). There is no second layout engine to keep in step.
-- Eleven looks, three looks made from the colors of the chosen photos, and "Describe a look". With `STUDIO_OLLAMA_MODEL` and `STUDIO_OLLAMA_URL` set, the local model receives the words and up to three color values, never photos. Without it, or if it fails, the words are matched to a look and its colors.
+- Eleven looks, three looks made from the colors of the chosen photos, and "Describe a look". With an AI provider set up, the model receives the words and up to three color values, never photos. Without it, or if it fails, the words are matched to a look and its colors.
 - One to nine photos per page (snapshots, full page, edge to edge or with margins), pan and zoom, swap, text in ten fonts, stickers, photos on single days, imported birthdays, undo and redo, automatic saving, low-resolution warnings on export. Calendars saved by the first version are converted when opened.
 - Books use the same looks for cover, spine, section pages, paper and captions, both when a book is made and in the designer. The cover uses the best photo of the albums and an editable title that shrinks to fit.
 - Fixed: a moved photo on a cover or section page printed in a different position than shown.
-- Not tested yet: a live Ollama model, a real Immich library and a printed proof. The PDF of calendars, cards and prints is trim size without bleed.
+- Not tested yet: a live AI model (Anthropic, OpenAI or Ollama; tests use stand-in servers), a real Immich library and a printed proof. The PDF of calendars, cards and prints is trim size without bleed.

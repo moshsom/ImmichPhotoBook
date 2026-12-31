@@ -15,6 +15,15 @@ services:
       TZ: ${TZ:-America/Los_Angeles}
       PHOTOBOOK_TOKEN: ${PHOTOBOOK_TOKEN:?Set a strong password in Coolify}
       DEMO_MODE: ${DEMO_MODE:-true}
+      # Optional AI. Fill in one key; the words you type are then sent to that company.
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      # anthropic, openai or ollama. Empty: the first one that is set up, in that order.
+      STUDIO_AI_PROVIDER: ${STUDIO_AI_PROVIDER:-}
+      # true also lets that company receive photo details and small copies for "AI photo planner".
+      STUDIO_AI_SEND_PHOTOS: ${STUDIO_AI_SEND_PHOTOS:-false}
+      STUDIO_ANTHROPIC_MODEL: ${STUDIO_ANTHROPIC_MODEL:-}
+      STUDIO_OPENAI_MODEL: ${STUDIO_OPENAI_MODEL:-}
       STUDIO_OLLAMA_URL: ${STUDIO_OLLAMA_URL:-http://ollama:11434}
       STUDIO_OLLAMA_MODEL: ${STUDIO_OLLAMA_MODEL:-}
       STUDIO_OLLAMA_VISION_MODEL: ${STUDIO_OLLAMA_VISION_MODEL:-}

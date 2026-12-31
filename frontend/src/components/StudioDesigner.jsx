@@ -2,6 +2,7 @@ import {useEffect,useMemo,useState} from 'react'
 import {createPortal} from 'react-dom'
 import axios from 'axios'
 import {useT} from '../i18n.jsx'
+import {aiProblem} from '../utils/aiProblem'
 import {getPageDims,slotRect,photoStyle} from '../utils/pageGeometry'
 import {normalizeTheme,pagePaper,isDesignable,buildDesignContext,designRequest} from '../utils/studioDesign'
 import {BOOK_THEMES,bookTheme,proposeBook} from '../utils/bookLooks'
@@ -83,7 +84,7 @@ export default function StudioDesigner({layout,currentPage,photoAspects,photoTra
       if(!theme)throw new Error(t.invalid)
       const next={...r.data,theme};setPlan(next);setChangeLayouts(true);setSource(snapshot)
       setRevisions(prev=>[...prev,{brief,plan:next}].slice(-6));setPrompt('')
-    }catch(e){setError(typeof e.response?.data?.detail==='string'?e.response.data.detail:configured?t.error:e.message)}
+    }catch(e){setError(configured?aiProblem(e,all.aiReasons,t.error):e.message)}
     finally{setBusy(false)}
   }
   const theme=proposal?.theme||plan.theme

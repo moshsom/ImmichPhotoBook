@@ -9,3 +9,5 @@ python-multipart==0.0.9
 aiofiles==23.2.1
 pillow-heif==0.18.0
 
+anthropic==2.25.0
+openai==3.77.0

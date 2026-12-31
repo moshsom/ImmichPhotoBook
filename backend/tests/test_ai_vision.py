@@ -8,7 +8,8 @@ from unittest.mock import AsyncMock, patch
 from PIL import Image
 
 from ai_vision import (VisualPlanRequest, VisualAssessment, prepare_image, plan_visual_photos,
-                       vision_settings, MAX_VISUAL_SELECTION)
+                       MAX_VISUAL_SELECTION)
+from ai_provider import vision_provider
 from vision_jobs import VisionJobs
 
 SETTINGS={"STUDIO_OLLAMA_MODEL":"text","STUDIO_OLLAMA_VISION_MODEL":"vision","STUDIO_OLLAMA_URL":"http://ollama:11434"}
@@ -37,9 +38,10 @@ def response(content):
 class VisionTests(unittest.IsolatedAsyncioTestCase):
     def test_vision_opt_in_and_limit(self):
         with patch.dict(os.environ,{**SETTINGS,"STUDIO_OLLAMA_VISION_MODEL":""}):
-            self.assertIsNone(vision_settings())
+            self.assertIsNone(vision_provider())
         with patch.dict(os.environ,SETTINGS):
-            self.assertEqual(vision_settings(),("http://ollama:11434","text","vision"))
+            found=vision_provider()
+            self.assertEqual((found.url,found.model,found.vision_model),("http://ollama:11434","text","vision"))
         with self.assertRaises(ValueError):
             request(MAX_VISUAL_SELECTION+1)
 
@@ -61,7 +63,7 @@ class VisionTests(unittest.IsolatedAsyncioTestCase):
         client.post.side_effect=[response(NOTE),response(NOTE),response({"indices":[1]})]
         fetch=AsyncMock(side_effect=[image_bytes(),b"corrupt",image_bytes()])
         updates=[]
-        with patch.dict(os.environ,SETTINGS),patch("ai_vision.httpx.AsyncClient") as constructor:
+        with patch.dict(os.environ,SETTINGS),patch("ai_provider.httpx.AsyncClient") as constructor:
             constructor.return_value.__aenter__=AsyncMock(return_value=client)
             constructor.return_value.__aexit__=AsyncMock(return_value=False)
             result=await plan_visual_photos(request(),assets(3),fetch,lambda **v:updates.append(v))
@@ -79,7 +81,7 @@ class VisionTests(unittest.IsolatedAsyncioTestCase):
         client=AsyncMock()
         client.post.side_effect=[response({"indices":[1,7]}),response(NOTE),response(NOTE),response({"indices":[2]})]
         fetch=AsyncMock(return_value=image_bytes())
-        with patch.dict(os.environ,SETTINGS),patch("ai_vision.httpx.AsyncClient") as constructor:
+        with patch.dict(os.environ,SETTINGS),patch("ai_provider.httpx.AsyncClient") as constructor:
             constructor.return_value.__aenter__=AsyncMock(return_value=client)
             constructor.return_value.__aexit__=AsyncMock(return_value=False)
             with self.assertRaises(ValueError):

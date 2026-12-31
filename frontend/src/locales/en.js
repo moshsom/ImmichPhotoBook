@@ -62,10 +62,20 @@ export default {
     "unlock": "Unlock design",
     "lockHint": "Protect this page from automatic redesign"
 },
+  aiReasons: {
+    setup: 'No AI model is set up on the server.',
+    key: 'The API key was not accepted. Check it in the server settings.',
+    credit: 'The AI account has no credit left. Add credit or raise its spending limit.',
+    busy: 'The AI service is busy or its limit was reached. Try again in a minute.',
+    model: 'The chosen AI model was not found. Check its name in the server settings.',
+    refused: 'The AI service declined this request. Try other words.',
+    offline: 'The AI service could not be reached.',
+    failed: 'The AI service gave no usable answer. Try again.',
+  },
   aiPlanner: {
     "visionToggle": "Inspect photo previews visually",
-    "visionPrivacy": "Sends up to 24 resized photo previews to your configured Ollama vision model, along with metadata and the brief. Up to 12 selections per pass. This takes longer; enable only with a trusted server.",
-    "visionSetup": "Visual review is available when STUDIO_OLLAMA_VISION_MODEL is configured.",
+    "visionPrivacy": (to) => `Sends up to 24 small copies of photos to ${to}, with dates, favorites, captions, recognized names and your brief. Up to 12 selections per pass. This takes longer.`,
+    "visionSetup": "Visual review needs a model that can look at photos.",
     "visualLoading": "Loading album",
     "visualShortlist": "Shortlisting candidates by metadata",
     "visualReview": "Inspecting photo previews",
@@ -76,8 +86,8 @@ export default {
     "visualQuality": "Estimated technical quality",
 
     "title": "AI photo planner",
-    "privacy": "Optional Ollama model receives the brief, dates, favorites, existing captions and recognized names from a sampled album. No image files. Review the actual photo thumbnails before applying.",
-    "setup": "Not configured. Set STUDIO_OLLAMA_MODEL and STUDIO_OLLAMA_URL in the server environment to enable your local model.",
+    "privacy": (to) => `Your brief and the dates, favorites, captions and recognized names of a sample of the album go to ${to}. No photos are sent. Review the thumbnails before applying.`,
+    "setup": "Not switched on. This tool needs an AI model that may receive photo details. Set it up on the server first.",
     "brief": "Creative brief",
     "placeholder": "A family yearbook focused on special occasions and a variety of dates",
     "count": "Photo limit",
@@ -89,7 +99,8 @@ export default {
     "toggle": "Toggle photo",
     "apply": "Use selected photos",
     "selectedForBook": "AI-selected photos for this draft",
-    "clear": "Clear selection"
+    "clear": "Clear selection",
+    ownServer: 'your own AI server'
 },
 
   // ── App shell ───────────────────────────────────────────────────────────────

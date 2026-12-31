@@ -3,6 +3,7 @@ import asyncio
 import time
 import uuid
 
+from ai_provider import AIError
 from ai_vision import plan_visual_photos
 
 class VisionJobs:
@@ -40,10 +41,12 @@ class VisionJobs:
             except asyncio.CancelledError:
                 progress(status="cancelled")
                 raise
+            except AIError as error:
+                progress(status="error",reason=error.reason)
             except ValueError:
                 progress(status="error",error="No eligible photos or invalid model response.")
             except Exception:
-                progress(status="error",error="Visual planning failed. Check the configured Ollama vision model and photo access.")
+                progress(status="error",error="Visual planning failed. Check photo access.")
         job["task"]=asyncio.create_task(run())
         return key
 

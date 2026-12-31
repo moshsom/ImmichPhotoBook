@@ -11,8 +11,9 @@ from pydantic import BaseModel, Field
 from studio_project import StudioProject
 from scene_pdf import FONT_DIR, SceneExport, ScenePDF
 from photo_pick import rank, shortlist
-from ai_planner import PhotoPlanRequest, provider_settings, plan_photos
-from ai_vision import VisualPlanRequest, vision_settings
+from ai_planner import PhotoPlanRequest, plan_photos
+from ai_provider import AIError, photo_provider, provider, vision_provider
+from ai_vision import VisualPlanRequest
 from vision_jobs import VisionJobs
 from ai_designer import DesignRequest, LookRequest, plan_design, plan_look
 from album_generator import _get_all_faces
@@ -1339,43 +1340,55 @@ async def delete_project(pid: str):
         path.unlink()
     return {"ok": True}
 
-# ─── OPTIONAL LOCAL AI ────────────────────────────────────────────────────────
+# ─── OPTIONAL AI ────────────────────────────────────────────────────────
 
 @app.get("/api/ai/status")
 async def ai_status():
-    return {"configured": provider_settings() is not None, "vision_configured": vision_settings() is not None}
+    """Which tools are on: words only, photo details, photo previews. Never the key or the model."""
+    found = provider()
+    return {"provider": found.name if found else None, "configured": found is not None,
+            "photos_configured": photo_provider() is not None, "vision_configured": vision_provider() is not None}
+
+def ai_error(error):
+    # Only our own fixed word: the provider's message may quote part of the key.
+    logger.warning("AI request failed: %s", error.reason)
+    return HTTPException(502, {"reason": error.reason})
 
 @app.post("/api/ai/photo-plan")
 async def ai_photo_plan(req: PhotoPlanRequest, _rl: None = Depends(rl_generate)):
-    if not provider_settings():
-        raise HTTPException(503, "Configure STUDIO_OLLAMA_MODEL and STUDIO_OLLAMA_URL first")
+    if not photo_provider():
+        raise HTTPException(503, {"reason": "setup"})
     try:
         album = await ic.get_album_detail(req.album_id)
         return await plan_photos(req, album.get("assets", []))
+    except AIError as error:
+        raise ai_error(error)
     except ValueError:
         raise HTTPException(422, "No eligible photos or model returned an invalid selection")
     except Exception:
-        logger.exception("Local AI photo planning failed")
-        raise HTTPException(502, "Local AI planner unavailable. Check the configured Ollama model.")
+        logger.exception("AI photo planning failed")
+        raise HTTPException(502, "AI planner unavailable.")
 
 @app.post("/api/ai/design")
 async def ai_design(req: DesignRequest, _rl: None = Depends(rl_generate)):
-    if not provider_settings():
-        raise HTTPException(503, "Configure STUDIO_OLLAMA_MODEL and STUDIO_OLLAMA_URL first")
+    if not provider():
+        raise HTTPException(503, {"reason": "setup"})
     try:
         return await plan_design(req)
+    except AIError as error:
+        raise ai_error(error)
     except ValueError:
         raise HTTPException(422, "Model returned an invalid design. Try another prompt.")
     except Exception:
-        logger.exception("Local AI design failed")
-        raise HTTPException(502, "AI designer unavailable. Check the configured Ollama model.")
+        logger.exception("AI design failed")
+        raise HTTPException(502, "AI designer unavailable.")
 
 _vision_jobs = VisionJobs()
 
 @app.post("/api/ai/visual-plan")
 async def start_visual_plan(req: VisualPlanRequest, _rl: None = Depends(rl_generate)):
-    if not vision_settings():
-        raise HTTPException(503, "Configure STUDIO_OLLAMA_VISION_MODEL and the local text model first")
+    if not vision_provider():
+        raise HTTPException(503, {"reason": "setup"})
     async def load_assets(album_id):
         album = await ic.get_album_detail(album_id)
         return album.get("assets", [])
@@ -1474,15 +1487,17 @@ async def pick_photos(req: PhotoPickRequest, _rl: None = Depends(rl_generate)):
 
 @app.post("/api/ai/look")
 async def ai_look(req: LookRequest, _rl: None = Depends(rl_generate)):
-    if not provider_settings():
-        raise HTTPException(503, "Configure STUDIO_OLLAMA_MODEL and STUDIO_OLLAMA_URL first")
+    if not provider():
+        raise HTTPException(503, {"reason": "setup"})
     try:
         return await plan_look(req)
+    except AIError as error:
+        raise ai_error(error)
     except ValueError:
         raise HTTPException(422, "Model returned an invalid look. Try other words.")
     except Exception:
-        logger.exception("Local AI look failed")
-        raise HTTPException(502, "AI designer unavailable. Check the configured Ollama model.")
+        logger.exception("AI look failed")
+        raise HTTPException(502, "AI designer unavailable.")
 
 @app.post("/api/scene-export")
 async def export_scenes(req: SceneExport, _rl: None = Depends(rl_export)):

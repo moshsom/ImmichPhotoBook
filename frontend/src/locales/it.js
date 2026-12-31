@@ -62,10 +62,20 @@ export default {
     "unlock": "Sblocca design",
     "lockHint": "Proteggi questa pagina dalla riprogettazione automatica"
 },
+  aiReasons: {
+    setup: 'Nessun modello AI è configurato sul server.',
+    key: 'La chiave API non è stata accettata. Controllala nelle impostazioni del server.',
+    credit: 'L’account AI non ha più credito. Aggiungi credito o aumenta il limite di spesa.',
+    busy: 'Il servizio AI è occupato o ha raggiunto il limite. Riprova tra un minuto.',
+    model: 'Il modello AI scelto non è stato trovato. Controlla il nome nelle impostazioni del server.',
+    refused: 'Il servizio AI ha rifiutato la richiesta. Prova con altre parole.',
+    offline: 'Il servizio AI non è raggiungibile.',
+    failed: 'Il servizio AI non ha dato una risposta utilizzabile. Riprova.',
+  },
   aiPlanner: {
     "visionToggle": "Analizza visivamente le anteprime",
-    "visionPrivacy": "Invia fino a 24 anteprime ridimensionate al modello visivo Ollama configurato, con metadati e testo. Fino a 12 selezioni per volta. Richiede più tempo; usa solo un server fidato.",
-    "visionSetup": "L’analisi visiva è disponibile configurando STUDIO_OLLAMA_VISION_MODEL.",
+    "visionPrivacy": (to) => `Invia fino a 24 copie ridotte delle foto a ${to}, con date, preferiti, didascalie, nomi riconosciuti e il tuo testo. Fino a 12 selezioni per volta. Richiede più tempo.`,
+    "visionSetup": "L’analisi visiva richiede un modello in grado di guardare le foto.",
     "visualLoading": "Caricamento album",
     "visualShortlist": "Preselezione tramite metadati",
     "visualReview": "Analisi delle anteprime fotografiche",
@@ -76,8 +86,8 @@ export default {
     "visualQuality": "Qualità tecnica stimata",
 
     "title": "Selezione foto AI",
-    "privacy": "Il modello Ollama opzionale riceve il testo, date, preferiti, didascalie e nomi riconosciuti da un campione dell’album. Nessun file immagine. Controlla le anteprime prima di applicare.",
-    "setup": "Non configurato. Imposta STUDIO_OLLAMA_MODEL e STUDIO_OLLAMA_URL nell’ambiente del server.",
+    "privacy": (to) => `Il tuo testo e le date, i preferiti, le didascalie e i nomi riconosciuti di un campione dell’album vengono inviati a ${to}. Nessuna foto viene inviata. Controlla le anteprime prima di applicare.`,
+    "setup": "Non attivo. Questo strumento richiede un modello AI autorizzato a ricevere i dettagli delle foto. Configuralo prima sul server.",
     "brief": "Descrizione creativa",
     "placeholder": "Un album di famiglia con occasioni speciali e date diverse",
     "count": "Limite foto",
@@ -89,7 +99,8 @@ export default {
     "toggle": "Seleziona foto",
     "apply": "Usa foto selezionate",
     "selectedForBook": "foto AI selezionate per la bozza",
-    "clear": "Cancella selezione"
+    "clear": "Cancella selezione",
+    ownServer: 'il tuo server AI'
 },
 
   // ── App shell ───────────────────────────────────────────────────────────────

@@ -1,11 +1,13 @@
 import {useEffect,useRef,useState} from 'react'
 import axios from 'axios'
 import {useT} from '../i18n.jsx'
+import {aiProblem,aiReason} from '../utils/aiProblem'
 
 export default function AIPhotoPicker({albumId, count=20, maxCount=60, exclude=[], onApply}){
-  const t=useT().aiPlanner
+  const {aiPlanner:t,aiReasons:reasons}=useT()
   const [open,setOpen]=useState(false)
   const [configured,setConfigured]=useState(null)
+  const [provider,setProvider]=useState(null)
   const [visionConfigured,setVisionConfigured]=useState(false)
   const [visual,setVisual]=useState(false)
   const [prompt,setPrompt]=useState('')
@@ -18,6 +20,7 @@ export default function AIPhotoPicker({albumId, count=20, maxCount=60, exclude=[
   const [progress,setProgress]=useState(null)
   const mounted=useRef(true)
   const jobRef=useRef(null)
+  const destination={anthropic:'Anthropic',openai:'OpenAI'}[provider]||t.ownServer
   const limit=visual?Math.min(maxCount,12):maxCount
   useEffect(()=>{
     mounted.current=true
@@ -28,7 +31,7 @@ export default function AIPhotoPicker({albumId, count=20, maxCount=60, exclude=[
   },[])
   useEffect(()=>{
     if(open)axios.get('/api/ai/status').then(r=>{
-      setConfigured(r.data.configured);setVisionConfigured(!!r.data.vision_configured)
+      setProvider(r.data.provider);setConfigured(!!r.data.photos_configured);setVisionConfigured(!!r.data.vision_configured)
     }).catch(()=>setConfigured(false))
   },[open])
   useEffect(()=>{
@@ -43,7 +46,7 @@ export default function AIPhotoPicker({albumId, count=20, maxCount=60, exclude=[
           setProposal(r.data.result);setSelected(r.data.result.asset_ids)
         }else if(r.data.status==='running'){
           timer=setTimeout(poll,1200);return
-        }else if(r.data.status==='error')setError(r.data.error||t.error)
+        }else if(r.data.status==='error')setError(aiReason(r.data.reason,reasons)||r.data.error||t.error)
         setBusy(false);setJobId(null);jobRef.current=null
       }catch{
         if(!active)return
@@ -75,7 +78,7 @@ export default function AIPhotoPicker({albumId, count=20, maxCount=60, exclude=[
         if(mounted.current){setProposal(r.data);setSelected(r.data.asset_ids);setBusy(false)}
       }
     }catch(e){
-      if(mounted.current){setError(typeof e.response?.data?.detail==='string'?e.response.data.detail:t.error);setBusy(false)}
+      if(mounted.current){setError(aiProblem(e,reasons,t.error));setBusy(false)}
     }
   }
   if(!albumId||maxCount<1)return null
@@ -83,11 +86,11 @@ export default function AIPhotoPicker({albumId, count=20, maxCount=60, exclude=[
   return <div style={{margin:'8px 0'}}>
     <button className="btn btn-sm" type="button" onClick={()=>setOpen(v=>!v)} aria-expanded={open}>{t.title} {open?'▴':'▾'}</button>
     {open&&<div style={{padding:12,background:'var(--bg3)',border:'1px solid var(--border)',borderRadius:8,marginTop:8,display:'flex',flexDirection:'column',gap:8}}>
-      <span className="text-xs text-muted">{t.privacy}</span>
+      {configured&&!visual&&<span className="text-xs text-muted">{t.privacy(destination)}</span>}
       {configured===false?<p className="text-sm">{t.setup}</p>:<>
         {visionConfigured?<label className="text-sm" style={{display:'flex',gap:8,alignItems:'start'}}>
           <input type="checkbox" checked={visual} disabled={busy} onChange={e=>{setVisual(e.target.checked);if(e.target.checked)setTarget(v=>Math.min(v,12));setProposal(null);setSelected([])}}/>
-          <span>{t.visionToggle}<br/><span className="text-xs text-muted">{t.visionPrivacy}</span></span>
+          <span>{t.visionToggle}<br/><span className="text-xs text-muted">{t.visionPrivacy(destination)}</span></span>
         </label>:<span className="text-xs text-muted">{t.visionSetup}</span>}
         <label className="form-label">{t.brief}<textarea disabled={busy} className="form-input" rows={3} maxLength={1000} value={prompt} onChange={e=>setPrompt(e.target.value)} placeholder={t.placeholder}/></label>
         <label className="form-label">{t.count}<input disabled={busy} className="form-input" type="number" min={1} max={limit} value={target} onChange={e=>setTarget(Math.floor(Number(e.target.value))||1)}/></label>

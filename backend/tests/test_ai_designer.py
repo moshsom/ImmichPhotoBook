@@ -31,7 +31,7 @@ class DesignerTests(unittest.IsolatedAsyncioTestCase):
         response.json=lambda:{"message":{"content":json.dumps({"theme":THEME,"choices":[{"page_id":2,"style":"gallery"}]})}}
         client=AsyncMock();client.post.return_value=response
         with patch.dict(os.environ,{"STUDIO_OLLAMA_MODEL":"test","STUDIO_OLLAMA_URL":"http://ollama:11434"}):
-            with patch("ai_designer.httpx.AsyncClient") as constructor:
+            with patch("ai_provider.httpx.AsyncClient") as constructor:
                 constructor.return_value.__aenter__=AsyncMock(return_value=client)
                 constructor.return_value.__aexit__=AsyncMock(return_value=False)
                 result=await plan_design(REQ)

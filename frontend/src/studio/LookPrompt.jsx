@@ -1,26 +1,27 @@
 import { useId, useState } from 'react'
 import axios from 'axios'
 import { useT } from '../i18n.jsx'
+import { aiProblem } from '../utils/aiProblem'
 import { lookFromWords, normalizeLook } from './looks'
 import './studio.css'
 
-/** Words in, a complete look out. Uses the local AI model when there is one, otherwise matches the words. */
+/** Words in, a complete look out. Uses the connected AI model when there is one, otherwise matches the words. */
 export default function LookPrompt({ kind, palette = [], disabled, onLook }) {
-  const s = useT().studio, id = useId()
+  const t = useT(), s = t.studio, id = useId()
   const [words, setWords] = useState(''), [busy, setBusy] = useState(false), [note, setNote] = useState('')
   const create = async e => {
     e.preventDefault()
     const text = words.trim()
     if (!text || busy) return
     setBusy(true); setNote('')
-    let look = null, failed = false
+    let look = null, failed = false, why = ''
     try {
       const { data } = await axios.get('/api/ai/status')
       if (data.configured) look = normalizeLook((await axios.post('/api/ai/look', { prompt: text, kind, photo_colors: palette })).data)
-    } catch { failed = true }
+    } catch (error) { failed = true; why = aiProblem(error, t.aiReasons, '') }
     look ||= lookFromWords(text)
     setBusy(false)
-    setNote(!look ? failed ? s.aiFailed : s.noIdea : failed ? s.aiFallback : '')
+    setNote([!look ? failed ? s.aiFailed : s.noIdea : failed ? s.aiFallback : '', why].filter(Boolean).join(' '))
     if (look) onLook(look)
   }
   return (
