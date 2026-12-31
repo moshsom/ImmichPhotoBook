@@ -34,17 +34,18 @@ export function isDesignable(page){
   return Boolean(page?.items?.some(x=>x.item)&&!page._album_cover&&!page._album_divider&&!page._album_separator)
 }
 export function buildDesignContext(layout,currentPage,scope,photoAspects){
+  const spreadStart=currentPage===0?0:currentPage%2===0?currentPage-1:currentPage
   return (layout.pages||[]).flatMap((page,page_id)=>{
-    if(!isDesignable(page)||page._studio_design_locked||(scope==='page'&&currentPage!==page_id))return []
+    if(!isDesignable(page)||page._studio_design_locked||(scope==='page'&&currentPage!==page_id)||(scope==='spread'&&(currentPage<0||page_id<spreadStart||page_id>spreadStart+(currentPage===0?0:1))))return []
     const candidates=suggestEditorialLayouts(page,photoAspects,layout.profile,page_id+2)
     return [{page_id,photos:page.items.filter(x=>x.item?.type==='photo').length,
       captions:page.items.filter(x=>x.item?.type==='caption').length,candidates}]
   })
 }
-export function designRequest(context,prompt){
+export function designRequest(context,prompt,currentTheme=null,priorBriefs=[]){
   // Large books get theme-driven fallback layouts for pages beyond this sample.
   const sampled=context.length<=80?context:Array.from({length:80},(_,i)=>context[Math.floor(i*context.length/80)])
-  return {prompt,pages:sampled.map(({page_id,photos,captions,candidates})=>({page_id,photos,captions,
+  return {prompt,current_theme:normalizeTheme(currentTheme),prior_briefs:priorBriefs.slice(-4).map(p=>p.slice(0,1000)),pages:sampled.map(({page_id,photos,captions,candidates})=>({page_id,photos,captions,
     options:[{style:'keep',fit:0,known:false},...candidates.map(o=>({style:o.style,fit:o.fit,known:o.known===photos}))]}))}
 }
 export function themeCaptionStyle(theme){

@@ -927,6 +927,14 @@ def generate_pdf(
     dpi       = int(profile.get("export_dpi", 300) or 300)
     color_profile = str(profile.get("color_profile", "srgb") or "srgb").lower()
     crop_marks = bool(profile.get("crop_marks", False))
+    package = bool((profile.get("cover") or {}).get("export_print_package"))
+    if package:
+        cover = profile.get("cover") or {}
+        spine_mm = cover.get("spine_width_mm")
+        if not cover.get("front") or spine_mm is None or not 0 <= float(spine_mm) <= 100:
+            raise ValueError("Print package needs a front cover and explicit printer-specified spine width (0–100 mm)")
+        if not pages or crop_marks or not strict_images:
+            raise ValueError("Print package needs interior pages, original-quality PDF and no crop marks")
 
     # Independent margins (fall back to margin_mm for all sides if not set)
     mt = float(profile.get("margin_top",    margin_mm) or margin_mm)
@@ -1170,7 +1178,7 @@ def generate_pdf(
             s = cover_cfg.get(style_key) if has_new_cover else default
             return s or default
 
-        if export_separate and has_new_cover:
+        if (export_separate or package) and has_new_cover:
             # ── Two-file export: body PDF + cover PDF ─────────────────────────
             # Body PDF (no cover pages; body only)
             cv_body = canvas.Canvas(tmp_path, pagesize=(pw, ph))
@@ -1193,10 +1201,36 @@ def generate_pdf(
                 sec    = _cover_page_dict("inside_front", {})
                 tza    = _cover_page_dict("inside_back",  {})
                 back   = _cover_page_dict("back",         {})
-                for style in (front, sec, tza, back):
-                    _draw_style_page(cv_cov, style, album_info, processed_cache,
-                                     pw, ph, bleed, crop_marks, map_image)
+                if package:
+                    spine_w = _mm(float(cover_cfg["spine_width_mm"]))
+                    outer_w = 2 * pw_c + spine_w + 2 * bleed
+                    seam = pw_c + bleed
+                    cv_cov.setPageSize((outer_w, ph))
+                    # Only exterior edges receive bleed; no doubled inner bleed.
+                    for style, x, width, offset in (
+                        (back, 0, seam, 0),
+                        (front, seam + spine_w, seam, pw_c + spine_w),
+                    ):
+                        cv_cov.saveState()
+                        clip = cv_cov.beginPath()
+                        clip.rect(x, 0, width, ph)
+                        cv_cov.clipPath(clip, stroke=0, fill=0)
+                        cv_cov.translate(offset, 0)
+                        _draw_style_page(cv_cov, style, album_info, processed_cache,
+                                         pw, ph, bleed, False, map_image)
+                        cv_cov.restoreState()
+                    if spine_w:
+                        cv_cov.saveState()
+                        clip = cv_cov.beginPath(); clip.rect(seam, 0, spine_w, ph)
+                        cv_cov.clipPath(clip, stroke=0, fill=0)
+                        _draw_spine_pdf(cv_cov, spine, album_info, seam, 0, spine_w, ph)
+                        cv_cov.restoreState()
                     cv_cov.showPage()
+                else:
+                    for style in (front, sec, tza, back):
+                        _draw_style_page(cv_cov, style, album_info, processed_cache,
+                                         pw, ph, bleed, crop_marks, map_image)
+                        cv_cov.showPage()
                 cv_cov.save()
                 with open(cover_tmp, "rb") as f:
                     cover_bytes = f.read()

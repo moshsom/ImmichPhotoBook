@@ -50,6 +50,8 @@ class DesignPage(BaseModel):
 class DesignRequest(BaseModel):
     prompt: str = Field(min_length=1,max_length=1000)
     pages: list[DesignPage] = Field(min_length=1,max_length=MAX_DESIGN_PAGES)
+    current_theme: DesignTheme | None = None
+    prior_briefs: list[Annotated[str,Field(max_length=1000)]] = Field(default_factory=list,max_length=4)
 
     @model_validator(mode="after")
     def unique_pages(self):
@@ -84,6 +86,7 @@ async def plan_design(request):
             "custom paper and ink hex colors, caption typography and a preferred layout style. Choose each page's available layout "
             "based on its photo count, crop-fit scores, and a visually varied but coherent rhythm. High fit is better; unknown fit "
             "is only an estimate. Use keep for pages containing text or maps when no alternative is offered. "
+            "When current_theme and prior_briefs are present, treat the newest brief as a requested revision. Preserve colors, typography and layout direction that the user did not ask to change. "
             "Never invent geometry, move photos between pages, or choose an option not listed for that page. "
             "Return the structured design plan only. You cannot see the images; you are seeing layout summaries.")
     async with httpx.AsyncClient(timeout=120,follow_redirects=False) as client:

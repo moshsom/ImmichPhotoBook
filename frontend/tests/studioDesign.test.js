@@ -60,3 +60,11 @@ test('redesign is one undoable action and maintains manual crop transforms',()=>
   assert.equal(history.past.length,1)
   assert.equal(historyReducer(history,{type:'undo'}).present.layout,layout)
 })
+test('spread scope covers the facing pages only and keeps locked pages protected',()=>{
+  const book={...layout,pages:[{items:[photo('a')]},{items:[photo('b')]},{items:[photo('c')]},{items:[photo('d')]}]}
+  const context=buildDesignContext(book,2,'spread',{})
+  assert.deepEqual(context.map(p=>p.page_id),[1,2])
+  const request=designRequest(context,'Make it airy',STUDIO_THEMES[2],['old','new'])
+  assert.equal(request.current_theme.name,'Cinematic')
+  assert.deepEqual(request.prior_briefs,['old','new'])
+})

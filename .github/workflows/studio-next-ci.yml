@@ -39,3 +39,26 @@ jobs:
       - run: python -m pip install -r backend/requirements.txt
       - run: python -m compileall -q backend
       - run: PYTHONPATH=backend python -m unittest discover -s backend/tests -v
+
+  container-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t photobook-studio:ci .
+      - name: Start authenticated demo container
+        run: docker run -d --name studio-ci -p 127.0.0.1:7180:8000 -e DEMO_MODE=true -e PHOTOBOOK_TOKEN=local-ci-only photobook-studio:ci
+      - name: Verify server and calendar export
+        run: |
+          for i in {1..60}; do
+            if curl -fsS -H 'Authorization: Bearer local-ci-only' http://127.0.0.1:7180/api/health; then break; fi
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:7180/ > /tmp/index.html
+          grep -q '<div id="root"' /tmp/index.html
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:7180/api/calendars)" = 401
+          python -c 'import json; print(json.dumps({"name":"CI calendar","year":2027,"photos":[None]*12}))' > /tmp/calendar.json
+          curl -fsS -H 'Authorization: Bearer local-ci-only' -H 'Content-Type: application/json' --data @/tmp/calendar.json http://127.0.0.1:7180/api/calendar-export -o /tmp/calendar.pdf
+          head -c 5 /tmp/calendar.pdf | grep -q '%PDF-'
+      - if: always()
+        run: docker logs studio-ci || true

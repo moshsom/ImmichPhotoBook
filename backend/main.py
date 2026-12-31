@@ -1017,6 +1017,9 @@ async def export_book(req: ExportRequest, _rl: None = Depends(rl_export)):
             raise HTTPException(502, f"Immich error: {e}")
 
         profile = _export_profile(req)
+        package = bool((profile.get("cover") or {}).get("export_print_package"))
+        if package and (req.format != "pdf" or req.quality != "original" or profile.get("crop_marks")):
+            raise HTTPException(422,"Print package requires original-quality PDF without crop marks")
         asset_ids = asset_ids_for_print(req.pages,profile)
         original_report = None
         _set_progress(8, f"Download {len(asset_ids)} foto…")
@@ -1149,8 +1152,26 @@ async def export_book(req: ExportRequest, _rl: None = Depends(rl_export)):
             body_pdf, cover_pdf = pdf_bytes
             buf = io.BytesIO()
             with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
-                zf.writestr(f"{album_slug}_album.pdf",     body_pdf)
-                zf.writestr(f"{album_slug}_copertina.pdf", cover_pdf)
+                if package:
+                    import hashlib
+                    trim_w, trim_h = original_report["trim_mm"]
+                    bleed = original_report["bleed_mm"]
+                    spine = float(profile["cover"]["spine_width_mm"])
+                    page_count = n_pages + int(bool(profile.get("duplex")) and n_pages % 2 == 1)
+                    zf.writestr("interior.pdf", body_pdf)
+                    zf.writestr("cover.pdf", cover_pdf)
+                    zf.writestr("print-manifest.json", json.dumps({
+                        "page_count": page_count, "trim_mm": [trim_w, trim_h],
+                        "bleed_mm": bleed, "spine_mm": spine,
+                        "outer_cover_mm": [2*trim_w + spine + 2*bleed, trim_h + 2*bleed],
+                        "sha256": {name: hashlib.sha256(data).hexdigest() for name,data in
+                                   (("interior.pdf",body_pdf),("cover.pdf",cover_pdf))},
+                        "preflight": original_report,
+                        "note": "Verify dimensions, bleed, page count and binding against printer template. Inside covers omitted."
+                    }, indent=2))
+                else:
+                    zf.writestr(f"{album_slug}_album.pdf", body_pdf)
+                    zf.writestr(f"{album_slug}_copertina.pdf", cover_pdf)
             buf.seek(0)
             return Response(
                 buf.read(), media_type="application/zip",

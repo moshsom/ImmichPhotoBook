@@ -2,7 +2,7 @@ import io
 import unittest
 from PIL import Image
 from print_preflight import (asset_ids_for_print, print_placements, effective_dpi, source_dimensions,
-                             metadata_dimensions, resolution_report)
+                             metadata_dimensions, resolution_report, PT_PER_MM)
 from pdf_generator import generate_pdf
 
 def photo_bytes():
@@ -50,3 +50,19 @@ class PrintPreflightTests(unittest.TestCase):
         pages=[{"items":[{"slot":{"x":0,"y":0,"w":100,"h":100},"item":{"type":"photo","asset_id":"x"}}]}]
         with self.assertRaises(ValueError):
             generate_pdf({"albumName":"Test","assets":[]},pages,{"page_size":"A5"},{"x":b"not image"},strict_images=True)
+
+    def test_print_package_cover_dimensions_and_page_counts(self):
+        import re
+        profile={"page_size":"A5","bleed":True,"bleed_mm":3,"duplex":True,
+                 "cover":{"export_print_package":True,"spine_width_mm":8,
+                          "front":{"bg":"#ffffff"},"back":{"bg":"#333333"}}}
+        body,cover=generate_pdf({"albumName":"Test","assets":[]},[{"items":[]}],profile,{},strict_images=True)
+        self.assertEqual(len(re.findall(rb"/Type /Page\b",body)),2)
+        self.assertEqual(len(re.findall(rb"/Type /Page\b",cover)),1)
+        box=re.search(rb"/MediaBox\s*\[\s*0\s+0\s+([\d.]+)\s+([\d.]+)",cover)
+        self.assertIsNotNone(box)
+        self.assertAlmostEqual(float(box.group(1)),(148*2+8+6)*PT_PER_MM,places=2)
+        self.assertAlmostEqual(float(box.group(2)),(210+6)*PT_PER_MM,places=2)
+        profile["cover"]["spine_width_mm"]=None
+        with self.assertRaises(ValueError):
+            generate_pdf({"albumName":"Test","assets":[]},[{"items":[]}],profile,{},strict_images=True)

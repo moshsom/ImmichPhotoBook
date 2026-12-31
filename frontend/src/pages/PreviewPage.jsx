@@ -705,6 +705,7 @@ export default function PreviewPage({ devTools = false }) {
         spine_width_mm:        settingsOverride.spine_width_mm,
         export_as_spread:      settingsOverride.export_as_spread,
         export_cover_separate: settingsOverride.export_cover_separate,
+        export_print_package: settingsOverride.export_print_package,
       } : (baseCover || null)
       const profileOverride = settingsOverride ? {
         body_paper_gsm: settingsOverride.body_paper_gsm,
@@ -712,7 +713,7 @@ export default function PreviewPage({ devTools = false }) {
         color_profile:  settingsOverride.color_profile,
         crop_marks:     settingsOverride.crop_marks,
       } : null
-      const isCoverSeparate = settingsOverride?.export_cover_separate ?? baseCover?.export_cover_separate
+      const isCoverSeparate = coverOverride?.export_cover_separate || coverOverride?.export_print_package
       const r=await axios.post('/api/export',{
         album_id:layout.album.id,
         profile_id:layout.profile.id,

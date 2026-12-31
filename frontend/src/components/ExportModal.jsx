@@ -79,6 +79,7 @@ function initSettings(profile) {
     crop_marks:            profile?.crop_marks             ?? false,
     export_as_spread:      cover.export_as_spread          ?? false,
     export_cover_separate: cover.export_cover_separate     ?? false,
+    export_print_package: cover.export_print_package ?? false,
   }
 }
 
@@ -105,11 +106,13 @@ export default function ExportModal({ layout, onExport, exporting, onClose, exte
 
   const set = (k, v) => setSettings(s => ({ ...s, [k]: v }))
 
-  const exportMode = settings.export_as_spread ? 'spread' : settings.export_cover_separate ? 'separate' : 'none'
+  const exportMode = settings.export_print_package ? 'package' : settings.export_as_spread ? 'spread' : settings.export_cover_separate ? 'separate' : 'none'
   const setExportMode = (mode) => setSettings(s => ({
     ...s,
     export_as_spread:      mode === 'spread',
     export_cover_separate: mode === 'separate',
+    export_print_package: mode === 'package',
+    crop_marks: mode === 'package' ? false : s.crop_marks,
   }))
 
   useEffect(() => {
@@ -139,7 +142,7 @@ export default function ExportModal({ layout, onExport, exporting, onClose, exte
       const r=await axios.post('/api/print/preflight',{
         album_id:layout.album.id,profile_id:layout.profile.id,pages:layout.pages,photo_transforms:photoTransforms,
         cover_override:{...(layout.profile.cover||{}),cover_paper_gsm:settings.cover_paper_gsm,spine_width_mm:settings.spine_width_mm,
-          export_as_spread:settings.export_as_spread,export_cover_separate:settings.export_cover_separate},
+          export_as_spread:settings.export_as_spread,export_cover_separate:settings.export_cover_separate,export_print_package:settings.export_print_package},
         profile_override:{body_paper_gsm:settings.body_paper_gsm,export_dpi:settings.export_dpi,color_profile:settings.color_profile,crop_marks:settings.crop_marks}
       })
       setReport(r.data)
@@ -287,11 +290,12 @@ export default function ExportModal({ layout, onExport, exporting, onClose, exte
                 ['none',     te.coverNone,     null],
                 ['spread',   te.coverSpread,   te.coverSpreadHint],
                 ['separate', te.coverSeparate, te.coverSeparateHint],
+                ['package', print.packageLabel, print.packageHint],
               ].map(([mode, label, sub]) => (
                 <label key={mode} style={{ display:'flex', alignItems:'center', gap:8, cursor:'pointer', fontSize:12 }}>
                   <input type="radio" name="export_cover_mode" value={mode}
                     checked={exportMode === mode}
-                    onChange={() => setExportMode(mode)}/>
+                    onChange={() => {setExportMode(mode);if(mode==='package')setQuality('original')}}/>
                   <span>
                     {label}
                     {sub && <span style={{ fontSize:10, color:'var(--text3)', marginLeft:6, fontWeight:400 }}>{sub}</span>}
@@ -299,12 +303,16 @@ export default function ExportModal({ layout, onExport, exporting, onClose, exte
                 </label>
               ))}
             </div>
+            {exportMode==='package'&&<p className="text-xs text-muted">
+              <a href="https://developers.lulu.com/price-calculator" target="_blank" rel="noopener noreferrer">{print.printerTemplate}</a>
+              {' · '}{print.manualHandoff}
+            </p>}
           </Section>
 
           {/* Print marks */}
           <Section title={te.marksSection}>
             <label style={{ display:'flex', alignItems:'center', gap:8, cursor:'pointer', fontSize:12 }}>
-              <input type="checkbox" checked={settings.crop_marks}
+              <input type="checkbox" checked={settings.crop_marks} disabled={exportMode==='package'}
                 onChange={e => set('crop_marks', e.target.checked)}/>
               {te.cropMarksLabel}
             </label>
@@ -318,7 +326,7 @@ export default function ExportModal({ layout, onExport, exporting, onClose, exte
                 ['hires',   te.hiresLabel,   te.hiresHint],
                 ['preview', te.previewLabel, te.previewHint],
               ].map(([v, lbl, hint]) => (
-                <button key={v} onClick={() => setQuality(v)}
+                <button key={v} disabled={exportMode==='package'&&v!=='original'} onClick={() => setQuality(v)}
                   title={hint}
                   style={{ flex:1, padding:'7px 6px', fontSize:11, borderRadius:6,
                     border:`1px solid ${quality===v?'var(--gold)':'var(--border)'}`,
@@ -390,11 +398,11 @@ export default function ExportModal({ layout, onExport, exporting, onClose, exte
             ) : (
               <>
                 <button className="btn btn-primary" style={{ flex:2, justifyContent:'center', fontSize:12 }}
-                  onClick={() => handleExport('pdf')}>
-                  {te.exportPdfBtn}
+                  disabled={exportMode==='package'&&(!cover.front||settings.spine_width_mm==null||quality!=='original'||!pages.length)} onClick={() => handleExport('pdf')}>
+                  {exportMode==='package'?print.packageDownload:te.exportPdfBtn}
                 </button>
                 <button className="btn" style={{ flex:1, justifyContent:'center', fontSize:12 }}
-                  disabled={quality==='original'} onClick={() => handleExport('svg')}
+                  disabled={quality==='original'||exportMode==='package'} onClick={() => handleExport('svg')}
                   title={quality==='original'?print.svgPreview:te.svgNote}>
                   {te.svgBtn}
                 </button>
