@@ -91,16 +91,16 @@ function PhotoPickerModal({ assets, current, onSelect, onClose }) {
 
   return createPortal(
     <>
-      <div style={{ position:'fixed', inset:0, background:'rgba(0,0,0,0.75)', zIndex:9100 }}
+      <div style={{ position:'fixed', inset:0, background:'var(--scrim)', zIndex:9100 }}
         onClick={onClose}/>
       <div style={{ position:'fixed', top:'10%', left:'50%', transform:'translateX(-50%)',
-        width:560, maxHeight:'75vh', background:'var(--bg2)', border:'1px solid var(--border)',
-        borderRadius:12, boxShadow:'0 24px 80px rgba(0,0,0,0.7)',
+        width:560, maxWidth:'calc(100vw - 24px)', maxHeight:'75vh', background:'var(--bg2)', border:'1px solid var(--border)',
+        borderRadius:12, boxShadow:'var(--shadow-lg)',
         zIndex:9101, display:'flex', flexDirection:'column', overflow:'hidden' }}>
         {/* Header */}
         <div style={{ padding:'14px 18px 10px', borderBottom:'1px solid var(--border)',
           display:'flex', justifyContent:'space-between', alignItems:'center', flexShrink:0 }}>
-          <h3 style={{ fontFamily:'var(--font-display)', fontWeight:300, fontSize:17 }}>Scegli foto</h3>
+          <h3 style={{ fontFamily:'var(--font-body)', fontWeight:600, fontSize:17 }}>Scegli foto</h3>
           <button onClick={onClose} style={{ background:'none', border:'none', fontSize:18,
             color:'var(--text3)', cursor:'pointer' }}>✕</button>
         </div>
@@ -114,8 +114,8 @@ function PhotoPickerModal({ assets, current, onSelect, onClose }) {
         <div style={{ padding:'8px 16px', borderBottom:'1px solid var(--border)', flexShrink:0 }}>
           <button onClick={() => { onSelect(null); onClose() }}
             style={{ padding:'6px 14px', fontSize:11, border:'1px solid var(--border)',
-              borderRadius:6, cursor:'pointer', background: !current ? 'var(--gold-dim)' : 'var(--bg3)',
-              color: !current ? 'var(--gold)' : 'var(--text3)' }}>
+              borderRadius:6, cursor:'pointer', background: !current ? 'var(--accent-soft)' : 'var(--bg3)',
+              color: !current ? 'var(--accent)' : 'var(--text3)' }}>
             ✕ Nessuna foto (usa tinta unita / mappa)
           </button>
         </div>
@@ -126,12 +126,12 @@ function PhotoPickerModal({ assets, current, onSelect, onClose }) {
               <div key={a.id} onClick={() => { onSelect(a.id); onClose() }}
                 style={{ position:'relative', paddingTop:'100%', borderRadius:5, overflow:'hidden',
                   cursor:'pointer', border: current===a.id
-                    ? '2.5px solid var(--gold)' : '2px solid transparent',
+                    ? '2.5px solid var(--accent)' : '2px solid transparent',
                   transition:'border-color 0.1s' }}>
                 <img src={`/api/thumb/${a.id}`} alt={a.originalFileName} loading="lazy"
                   style={{ position:'absolute', inset:0, width:'100%', height:'100%', objectFit:'cover' }}/>
                 {current === a.id && (
-                  <div style={{ position:'absolute', top:3, right:3, background:'var(--gold)',
+                  <div style={{ position:'absolute', top:3, right:3, background:'var(--accent)',
                     color:'#000', borderRadius:'50%', width:18, height:18,
                     display:'flex', alignItems:'center', justifyContent:'center', fontSize:11, fontWeight:700 }}>✓</div>
                 )}
@@ -188,7 +188,7 @@ export function CoverPreview({ style, albumName, assetCount, mapUrl, width = 160
 
   return (
     <div style={{ width, height: h, background: s.bg, borderRadius:4, overflow:'hidden',
-      position:'relative', flexShrink:0, boxShadow:'0 4px 20px rgba(0,0,0,0.5)' }}>
+      position:'relative', flexShrink:0, boxShadow:'var(--shadow)' }}>
 
       {/* Background layer */}
       {bgImg && (
@@ -230,7 +230,7 @@ export function CoverPreview({ style, albumName, assetCount, mapUrl, width = 160
         <div style={{ position:'absolute', left:'8%', right:'8%', top: titleRelY,
           transform: s.title_valign==='center' ? 'translateY(-50%)' : 'none',
           textAlign: s.title_align }}>
-          <div style={{ fontFamily:'Georgia, serif', fontWeight:300, fontSize:fz,
+          <div style={{ fontFamily:'Georgia, serif', fontWeight:600, fontSize:fz,
             color: s.text_color, lineHeight:1.25, textShadow:'0 1px 6px rgba(0,0,0,0.5)' }}>
             {albumName || 'Nome album'}
           </div>
@@ -291,8 +291,7 @@ export default function CoverStyleEditor({
 
   // Section header style
   const SH = ({ children }) => (
-    <p style={{ fontSize:10, color:'var(--text3)', fontFamily:'var(--font-mono)',
-      textTransform:'uppercase', letterSpacing:'0.07em', marginBottom:8 }}>{children}</p>
+    <p style={{ fontSize:11, color:'var(--text3)', fontFamily:'var(--font-body)', marginBottom:8 }}>{children}</p>
   )
 
   return (
@@ -310,14 +309,14 @@ export default function CoverStyleEditor({
               <div key={pr.id} style={{ display:'flex', gap:4 }}>
                 <button onClick={() => applyPreset(pr)} style={{
                   flex:1, padding:'4px 8px', fontSize:11, textAlign:'left',
-                  background: activePresetId===pr.id ? 'var(--gold-dim)' : 'var(--bg3)',
-                  border:`1px solid ${activePresetId===pr.id ? 'var(--gold)' : 'var(--border)'}`,
-                  color: activePresetId===pr.id ? 'var(--gold)' : 'var(--text2)',
+                  background: activePresetId===pr.id ? 'var(--accent-soft)' : 'var(--bg3)',
+                  border:`1px solid ${activePresetId===pr.id ? 'var(--accent)' : 'var(--border)'}`,
+                  color: activePresetId===pr.id ? 'var(--accent)' : 'var(--text2)',
                   borderRadius:5, cursor:'pointer' }}>{pr.label}</button>
                 {customStyles.find(x => x.id===pr.id) && (
                   <button onClick={() => deleteCustom(pr.id)} style={{
-                    padding:'3px 6px', fontSize:10, border:'1px solid var(--border)',
-                    background:'none', color:'#e05050', borderRadius:4, cursor:'pointer' }}>×</button>
+                    padding:'3px 6px', fontSize:11, border:'1px solid var(--border)',
+                    background:'none', color:'var(--danger)', borderRadius:4, cursor:'pointer' }}>×</button>
                 )}
               </div>
             ))}
@@ -332,7 +331,7 @@ export default function CoverStyleEditor({
               <button className="btn btn-sm" onClick={() => setShowSave(false)}>✕</button>
             </div>
           ) : (
-            <button className="btn btn-sm w-full" style={{ marginTop:6, fontSize:10 }}
+            <button className="btn btn-sm w-full" style={{ marginTop:6, fontSize:11 }}
               onClick={() => setShowSave(true)}>+ Salva stile</button>
           )}
         </div>
@@ -346,12 +345,12 @@ export default function CoverStyleEditor({
           <SH>Sfondo</SH>
           {/* Type selector */}
           <div style={{ display:'flex', gap:4, marginBottom:10 }}>
-            {[['color','🎨 Tinta unita'],['photo','🖼 Foto'],['map','🗺 Mappa GPS']].map(([v,lbl]) => (
+            {[['color','Tinta unita'],['photo','Foto'],['map','Mappa GPS']].map(([v,lbl]) => (
               <button key={v} onClick={() => set('bg_type', v)} style={{
-                flex:1, padding:'5px 4px', fontSize:10, borderRadius:5, cursor:'pointer',
-                border:`1px solid ${s.bg_type===v ? 'var(--gold)' : 'var(--border)'}`,
-                background: s.bg_type===v ? 'var(--gold-dim)' : 'var(--bg3)',
-                color: s.bg_type===v ? 'var(--gold)' : 'var(--text3)' }}>{lbl}</button>
+                flex:1, padding:'5px 4px', fontSize:11, borderRadius:5, cursor:'pointer',
+                border:`1px solid ${s.bg_type===v ? 'var(--accent)' : 'var(--border)'}`,
+                background: s.bg_type===v ? 'var(--accent-soft)' : 'var(--bg3)',
+                color: s.bg_type===v ? 'var(--accent)' : 'var(--text3)' }}>{lbl}</button>
             ))}
           </div>
           {/* Color picker (always) */}
@@ -360,7 +359,7 @@ export default function CoverStyleEditor({
               <input type="color" value={s.bg} onChange={e => set('bg', e.target.value)} style={{
                 width:36, height:36, padding:2, border:'1px solid var(--border)',
                 borderRadius:5, cursor:'pointer', background:'transparent' }}/>
-              <span style={{ fontSize:9, color:'var(--text3)' }}>Sfondo</span>
+              <span style={{ fontSize:11, color:'var(--text3)' }}>Sfondo</span>
             </div>
             {/* Photo picker button */}
             {s.bg_type === 'photo' && (
@@ -368,23 +367,23 @@ export default function CoverStyleEditor({
                 {s.bg_photo && (
                   <img src={`/api/thumb/${s.bg_photo}`} alt="" style={{
                     width:44, height:44, objectFit:'cover', borderRadius:4,
-                    border:'2px solid var(--gold)' }}/>
+                    border:'2px solid var(--accent)' }}/>
                 )}
                 <div style={{ display:'flex', flexDirection:'column', gap:4 }}>
                   <button className="btn btn-sm" onClick={() => setPickerTarget('bg')}
-                    style={{ fontSize:10 }}>
-                    {s.bg_photo ? '🖼 Cambia foto' : '🖼 Scegli foto…'}
+                    style={{ fontSize:11 }}>
+                    {s.bg_photo ? 'Cambia foto' : 'Scegli foto…'}
                   </button>
                   {s.bg_photo && (
                     <>
                       <div style={{ display:'flex', alignItems:'center', gap:6 }}>
-                        <span style={{ fontSize:10, color:'var(--text3)', minWidth:60 }}>
+                        <span style={{ fontSize:11, color:'var(--text3)', minWidth:60 }}>
                           Opacità {Math.round((s.bg_photo_opacity??1)*100)}%
                         </span>
                         <input type="range" min={0.1} max={1} step={0.05}
                           value={s.bg_photo_opacity??1}
                           onChange={e => set('bg_photo_opacity', +e.target.value)}
-                          style={{ flex:1, accentColor:'var(--gold)' }}/>
+                          style={{ flex:1, accentColor:'var(--accent)' }}/>
                       </div>
                     </>
                   )}
@@ -392,7 +391,7 @@ export default function CoverStyleEditor({
               </div>
             )}
             {s.bg_type === 'map' && !mapUrl && (
-              <p style={{ fontSize:10, color:'#e89a3a' }}>⚠ Nessuna mappa GPS disponibile per questo album</p>
+              <p style={{ fontSize:11, color:'var(--warn)' }}>⚠ Nessuna mappa GPS disponibile per questo album</p>
             )}
           </div>
         </div>
@@ -407,39 +406,39 @@ export default function CoverStyleEditor({
                 <input type="color" value={s[k]} onChange={e => set(k, e.target.value)} style={{
                   width:32, height:32, padding:2, border:'1px solid var(--border)',
                   borderRadius:4, cursor:'pointer', background:'transparent' }}/>
-                <span style={{ fontSize:9, color:'var(--text3)' }}>{lbl}</span>
+                <span style={{ fontSize:11, color:'var(--text3)' }}>{lbl}</span>
               </div>
             ))}
             {/* Size */}
             <div style={{ display:'flex', flexDirection:'column', gap:3 }}>
-              <span style={{ fontSize:10, color:'var(--text3)' }}>Dimensione</span>
+              <span style={{ fontSize:11, color:'var(--text3)' }}>Dimensione</span>
               <input type="number" className="form-input" min={12} max={72} step={1}
                 value={s.title_size} onChange={e => set('title_size', +e.target.value)}
                 style={{ width:60 }}/>
             </div>
             {/* Align H */}
             <div style={{ display:'flex', flexDirection:'column', gap:3 }}>
-              <span style={{ fontSize:10, color:'var(--text3)' }}>Orizz.</span>
+              <span style={{ fontSize:11, color:'var(--text3)' }}>Orizz.</span>
               <div style={{ display:'flex', gap:3 }}>
                 {[['left','←'],['center','↔'],['right','→']].map(([v,icon]) => (
                   <button key={v} onClick={() => set('title_align', v)} style={{
                     width:28, height:28, border:'1px solid var(--border)', borderRadius:4,
                     cursor:'pointer', fontSize:13,
-                    background: s.title_align===v ? 'var(--gold-dim)' : 'var(--bg3)',
-                    color: s.title_align===v ? 'var(--gold)' : 'var(--text3)' }}>{icon}</button>
+                    background: s.title_align===v ? 'var(--accent-soft)' : 'var(--bg3)',
+                    color: s.title_align===v ? 'var(--accent)' : 'var(--text3)' }}>{icon}</button>
                 ))}
               </div>
             </div>
             {/* Align V */}
             <div style={{ display:'flex', flexDirection:'column', gap:3 }}>
-              <span style={{ fontSize:10, color:'var(--text3)' }}>Vert.</span>
+              <span style={{ fontSize:11, color:'var(--text3)' }}>Vert.</span>
               <div style={{ display:'flex', gap:3 }}>
                 {[['top','↑'],['center','↕'],['bottom','↓']].map(([v,icon]) => (
                   <button key={v} onClick={() => set('title_valign', v)} style={{
                     width:28, height:28, border:'1px solid var(--border)', borderRadius:4,
                     cursor:'pointer', fontSize:14,
-                    background: s.title_valign===v ? 'var(--gold-dim)' : 'var(--bg3)',
-                    color: s.title_valign===v ? 'var(--gold)' : 'var(--text3)' }}>{icon}</button>
+                    background: s.title_valign===v ? 'var(--accent-soft)' : 'var(--bg3)',
+                    color: s.title_valign===v ? 'var(--accent)' : 'var(--text3)' }}>{icon}</button>
                 ))}
               </div>
             </div>
@@ -449,7 +448,7 @@ export default function CoverStyleEditor({
                 <label key={k} style={{ display:'flex', gap:5, alignItems:'center',
                   cursor:'pointer', fontSize:11 }}>
                   <input type="checkbox" checked={!!s[k]} onChange={e => set(k, e.target.checked)}
-                    style={{ accentColor:'var(--gold)' }}/>
+                    style={{ accentColor:'var(--accent)' }}/>
                   {lbl}
                 </label>
               ))}
@@ -465,7 +464,7 @@ export default function CoverStyleEditor({
               cursor:'pointer', fontSize:12, marginBottom:8 }}>
               <input type="checkbox" checked={!!ins.show}
                 onChange={e => setIns('show', e.target.checked)}
-                style={{ accentColor:'var(--gold)' }}/>
+                style={{ accentColor:'var(--accent)' }}/>
               Mostra riquadro
             </label>
           </div>
@@ -473,14 +472,14 @@ export default function CoverStyleEditor({
             <div style={{ display:'flex', gap:10, flexWrap:'wrap', alignItems:'flex-start' }}>
               {/* Content type */}
               <div style={{ display:'flex', flexDirection:'column', gap:3 }}>
-                <span style={{ fontSize:10, color:'var(--text3)' }}>Contenuto</span>
+                <span style={{ fontSize:11, color:'var(--text3)' }}>Contenuto</span>
                 <div style={{ display:'flex', gap:4 }}>
-                  {[['map','🗺 Mappa'],['photo','🖼 Foto']].map(([v,lbl]) => (
+                  {[['map','Mappa'],['photo','Foto']].map(([v,lbl]) => (
                     <button key={v} onClick={() => setIns('type', v)} style={{
-                      padding:'4px 8px', fontSize:10, borderRadius:4, cursor:'pointer',
-                      border:`1px solid ${ins.type===v ? 'var(--gold)' : 'var(--border)'}`,
-                      background: ins.type===v ? 'var(--gold-dim)' : 'var(--bg3)',
-                      color: ins.type===v ? 'var(--gold)' : 'var(--text3)' }}>{lbl}</button>
+                      padding:'4px 8px', fontSize:11, borderRadius:4, cursor:'pointer',
+                      border:`1px solid ${ins.type===v ? 'var(--accent)' : 'var(--border)'}`,
+                      background: ins.type===v ? 'var(--accent-soft)' : 'var(--bg3)',
+                      color: ins.type===v ? 'var(--accent)' : 'var(--text3)' }}>{lbl}</button>
                   ))}
                 </div>
                 {ins.type === 'photo' && (
@@ -488,50 +487,50 @@ export default function CoverStyleEditor({
                     {ins.photo && (
                       <img src={`/api/thumb/${ins.photo}`} alt="" style={{
                         width:36, height:36, objectFit:'cover', borderRadius:3,
-                        border:'2px solid var(--gold)' }}/>
+                        border:'2px solid var(--accent)' }}/>
                     )}
                     <button className="btn btn-sm" onClick={() => setPickerTarget('inset')}
-                      style={{ fontSize:10 }}>
-                      {ins.photo ? 'Cambia' : '🖼 Scegli foto…'}
+                      style={{ fontSize:11 }}>
+                      {ins.photo ? 'Cambia' : 'Scegli foto…'}
                     </button>
                   </div>
                 )}
                 {ins.type === 'map' && !mapUrl && (
-                  <p style={{ fontSize:9, color:'#e89a3a', marginTop:4 }}>⚠ Nessuna mappa GPS</p>
+                  <p style={{ fontSize:11, color:'var(--warn)', marginTop:4 }}>⚠ Nessuna mappa GPS</p>
                 )}
               </div>
               {/* Position */}
               <div style={{ display:'flex', flexDirection:'column', gap:3 }}>
-                <span style={{ fontSize:10, color:'var(--text3)' }}>Posizione</span>
+                <span style={{ fontSize:11, color:'var(--text3)' }}>Posizione</span>
                 <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:3 }}>
                   {[['top','↑ Alto'],['bottom','↓ Basso'],['left','← Sinistra'],['right','Destra →']].map(([v,lbl]) => (
                     <button key={v} onClick={() => setIns('position', v)} style={{
-                      padding:'3px 6px', fontSize:10, borderRadius:4, cursor:'pointer',
-                      border:`1px solid ${ins.position===v ? 'var(--gold)' : 'var(--border)'}`,
-                      background: ins.position===v ? 'var(--gold-dim)' : 'var(--bg3)',
-                      color: ins.position===v ? 'var(--gold)' : 'var(--text3)' }}>{lbl}</button>
+                      padding:'3px 6px', fontSize:11, borderRadius:4, cursor:'pointer',
+                      border:`1px solid ${ins.position===v ? 'var(--accent)' : 'var(--border)'}`,
+                      background: ins.position===v ? 'var(--accent-soft)' : 'var(--bg3)',
+                      color: ins.position===v ? 'var(--accent)' : 'var(--text3)' }}>{lbl}</button>
                   ))}
                 </div>
               </div>
               {/* Size + opacity */}
               <div style={{ display:'flex', flexDirection:'column', gap:8 }}>
                 <div>
-                  <span style={{ fontSize:10, color:'var(--text3)' }}>
+                  <span style={{ fontSize:11, color:'var(--text3)' }}>
                     Dimensione {ins.size_pct || 42}%
                   </span>
                   <input type="range" min={20} max={65} step={1}
                     value={ins.size_pct || 42}
                     onChange={e => setIns('size_pct', +e.target.value)}
-                    style={{ width:110, display:'block', accentColor:'var(--gold)', marginTop:4 }}/>
+                    style={{ width:110, display:'block', accentColor:'var(--accent)', marginTop:4 }}/>
                 </div>
                 <div>
-                  <span style={{ fontSize:10, color:'var(--text3)' }}>
+                  <span style={{ fontSize:11, color:'var(--text3)' }}>
                     Opacità {Math.round((ins.opacity??0.85)*100)}%
                   </span>
                   <input type="range" min={0.1} max={1} step={0.05}
                     value={ins.opacity??0.85}
                     onChange={e => setIns('opacity', +e.target.value)}
-                    style={{ width:110, display:'block', accentColor:'var(--gold)', marginTop:4 }}/>
+                    style={{ width:110, display:'block', accentColor:'var(--accent)', marginTop:4 }}/>
                 </div>
               </div>
             </div>

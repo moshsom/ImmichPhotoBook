@@ -56,9 +56,9 @@ export default function FreeformFrames({items,pw,ph,profile,scale,pageNum,index,
         onFocus={()=>onSelect(i)} onKeyDown={e=>key(e,i)}
         onPointerDown={e=>start(e,i,'move')} {...handlers}
         style={{position:'absolute',left:r.x,top:r.y,width:Math.max(1,r.w),height:Math.max(1,r.h),boxSizing:'border-box',
-          pointerEvents:'auto',border:index===i?'2px solid #4ac585':'1px dashed #ffffffbd',
+          pointerEvents:'auto',border:index===i?'2px solid var(--success)':'1px dashed #ffffffbd',
           boxShadow:index===i?'0 0 0 1px #155d45':'0 0 0 1px #0005',cursor:'move',touchAction:'none',zIndex:i+1}}>
-        <span style={{position:'absolute',top:2,left:2,fontSize:10,background:'#155d45',color:'white',padding:'2px 4px',borderRadius:3,pointerEvents:'none'}}>{i+1}</span>
+        <span style={{position:'absolute',top:2,left:2,fontSize:11,background:'#155d45',color:'white',padding:'2px 4px',borderRadius:3,pointerEvents:'none'}}>{i+1}</span>
       </div>
     })}
     {index!=null&&items[index]&&(()=>{

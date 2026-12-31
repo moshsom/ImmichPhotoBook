@@ -2,8 +2,8 @@ import { useState, useEffect, useRef } from 'react'
 import { getPageDims } from '../../utils/pageGeometry'
 import { DividerCanvas } from '../../components/DividerEditor'
 
-// ── CoverSpreadPage: DividerCanvas in spread with ghost toolbar for alignment ──
-export default function CoverSpreadPage({ coverStyle, albumInfo, profile, allPageTypes, dividerMapUrl, onClick, fixedScale=null }) {
+// ── CoverSpreadPage: DividerCanvas in spread ──
+export default function CoverSpreadPage({ coverStyle, albumInfo, profile, dividerMapUrl, onClick, fixedScale=null }) {
   const [pw, ph] = getPageDims(profile)
   const containerRef = useRef(null)
   const [containerW, setContainerW] = useState(570)
@@ -20,22 +20,10 @@ export default function CoverSpreadPage({ coverStyle, albumInfo, profile, allPag
   const scale = fixedScale != null ? fixedScale : Math.min(containerW / pw, maxH_px / ph)
   const W = Math.round(pw * scale)
   const H = Math.round(ph * scale)
-  // Match LayoutPickerDropdown button height: SlotPreview SVG height + padding
-  const slotPreviewH = Math.round(ph / pw * 52)
 
   return (
     <div ref={containerRef} style={{ width:'100%', display:'flex', flexDirection:'column', alignItems:'center' }}>
-      {allPageTypes.length > 0 && (
-        <div style={{ display:'flex', gap:6, alignItems:'center', marginBottom:8, flexShrink:0, visibility:'hidden' }}>
-          <span className="text-xs text-muted" style={{ flexShrink:0 }}>Layout:</span>
-          <div style={{ flex:1, minWidth:0, display:'flex', alignItems:'center', gap:6,
-            fontSize:11, padding:'3px 6px',
-            background:'var(--bg3)', border:'1px solid var(--border)',
-            color:'var(--text)', borderRadius:5, minHeight: slotPreviewH }}>—</div>
-          <button className="btn btn-sm" style={{ fontSize:10, flexShrink:0, padding:'3px 8px' }}>+ Slot</button>
-        </div>
-      )}
-      <div style={{ borderRadius:2, overflow:'hidden', boxShadow:'0 8px 32px rgba(0,0,0,0.4)',
+      <div style={{ borderRadius:2, overflow:'hidden', boxShadow:'var(--shadow-page)',
         cursor: onClick ? 'pointer' : 'default' }}
         onClick={onClick}>
         <DividerCanvas

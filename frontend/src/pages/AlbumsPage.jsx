@@ -1,11 +1,16 @@
 import { useState, useEffect, useRef, useContext } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { createPortal } from 'react-dom'
 import axios from 'axios'
-import { useT } from '../i18n.jsx'
+import { useLang, useT } from '../i18n.jsx'
 import { migrateDividerStyle } from '../components/DividerEditor'
 import { SourceContext } from '../App'
 import AIPhotoPicker from '../components/AIPhotoPicker'
+import FlowSteps from '../components/FlowSteps'
+import Icon from '../components/Icon'
+import { STUDIO_THEMES, applyBookStyle } from '../utils/studioDesign'
+import { startDraft } from '../utils/bookSession'
+import { getPageDims } from '../utils/pageGeometry'
 
 // ── Default config ─────────────────────────────────────────────────────────────
 const DEFAULTS = {
@@ -15,7 +20,7 @@ const DEFAULTS = {
   favorites_full_page:  true,
   face_crop:            true,
   quality_filter:       true,
-  min_quality:          0.6,
+  min_quality:          0.51, // about 0.5 MP. 0.6 silently dropped everything below 5 MP.
   remove_duplicates:    true,
   similarity_threshold: 0.83,
   rhythm_alternation:   true,
@@ -62,7 +67,7 @@ function SliderInput({ value, onChange, label, help, min, max, step, unit, disab
           <input type="range" min={min} max={max} step={step}
             value={value} disabled={disabled}
             onChange={e=>{ if(!disabled){ const v=parseFloat(e.target.value); onChange(v); setTxt(String(v)) } }}
-            style={{ width:110, accentColor:'var(--gold)', cursor:'pointer' }}/>
+            style={{ width:110, accentColor:'var(--accent)', cursor:'pointer' }}/>
           <input type="number" min={min} max={max} step={step}
             value={txt} disabled={disabled}
             onChange={e=>{ if(!disabled){ setTxt(e.target.value); const v=parseFloat(e.target.value); if(!isNaN(v)&&String(v)===e.target.value){ onChange(Math.min(max,Math.max(min,v))) } } }}
@@ -125,8 +130,7 @@ function ConfigModal({ config, onChange, onClose, stadiaKeySet }) {
   }
 
   const Section = ({ title }) => (
-    <p style={{ fontSize:10, fontFamily:'var(--font-mono)', color:'var(--gold)',
-      textTransform:'uppercase', letterSpacing:'0.1em', marginTop:20, marginBottom:10,
+    <p style={{ fontSize:11, fontFamily:'var(--font-body)', color:'var(--accent)', marginTop:20, marginBottom:10,
       paddingBottom:5, borderBottom:'1px solid var(--border)' }}>{title}</p>
   )
 
@@ -137,30 +141,31 @@ function ConfigModal({ config, onChange, onClose, stadiaKeySet }) {
           onClick={() => !disabled && set(k, !local[k])}>
           {label}
           {disabled && disabledReason && (
-            <span style={{ marginLeft:6, fontSize:10, color:'var(--text3)', fontStyle:'italic' }}>
+            <span style={{ marginLeft:6, fontSize:11, color:'var(--text3)', fontStyle:'italic' }}>
               ⓘ
             </span>
           )}
         </label>
-        <div onClick={() => !disabled && set(k, !local[k])}
+        <button type="button" role="switch" aria-checked={!!local[k]} aria-label={label} disabled={disabled}
+          onClick={() => set(k, !local[k])}
           style={{
-            width:38, height:20, borderRadius:10, cursor:disabled?'not-allowed':'pointer',
-            background: local[k] ? 'var(--gold)' : 'var(--bg3)',
+            padding:0, width:38, height:20, borderRadius:10, cursor:disabled?'not-allowed':'pointer',
+            background: local[k] ? 'var(--accent)' : 'var(--bg3)',
             border: '1px solid var(--border)', position:'relative', flexShrink:0,
             transition:'background 0.2s',
           }}>
-          <div style={{
+          <span style={{
             position:'absolute', top:2,
             left: local[k] ? 18 : 2,
             width:14, height:14, borderRadius:'50%',
-            background: local[k] ? '#000' : 'var(--text3)',
+            background: local[k] ? 'var(--on-accent)' : 'var(--text3)',
             transition:'left 0.2s',
           }}/>
-        </div>
+        </button>
       </div>
       {help && <p style={{ fontSize:11, color:'var(--text3)', marginTop:3, lineHeight:1.5 }}>{help}</p>}
       {disabled && disabledReason && (
-        <p style={{ fontSize:10, color:'var(--text3)', marginTop:2, fontStyle:'italic' }}>{disabledReason}</p>
+        <p style={{ fontSize:11, color:'var(--text3)', marginTop:2, fontStyle:'italic' }}>{disabledReason}</p>
       )}
     </div>
   )
@@ -170,13 +175,13 @@ function ConfigModal({ config, onChange, onClose, stadiaKeySet }) {
 
   return createPortal(
     <>
-      <div style={{ position:'fixed', inset:0, background:'rgba(0,0,0,0.75)', zIndex:8000 }}
+      <div style={{ position:'fixed', inset:0, background:'var(--scrim)', zIndex:8000 }}
         onClick={e=>e.target===e.currentTarget&&onClose()}/>
-      <div style={{
+      <div data-dialog role="dialog" aria-modal="true" aria-label={a.configTitle} style={{
         position:'fixed', top:'50%', left:'50%', transform:'translate(-50%,-50%)',
         width:580, maxHeight:'88vh',
         background:'var(--bg2)', border:'1px solid var(--border)',
-        borderRadius:12, boxShadow:'0 24px 80px rgba(0,0,0,0.7)',
+        borderRadius:12, boxShadow:'var(--shadow-lg)',
         zIndex:8001, display:'flex', flexDirection:'column', overflow:'hidden',
       }}>
         {/* Header */}
@@ -184,10 +189,10 @@ function ConfigModal({ config, onChange, onClose, stadiaKeySet }) {
           background:'var(--bg3)', flexShrink:0,
           display:'flex', justifyContent:'space-between', alignItems:'center' }}>
           <div>
-            <h3 style={{ fontFamily:'var(--font-display)', fontWeight:300, fontSize:20, marginBottom:2 }}>
+            <h3 style={{ fontFamily:'var(--font-body)', fontWeight:600, fontSize:20, marginBottom:2 }}>
               {a.configTitle}
             </h3>
-            <p style={{ fontSize:11, color:'var(--text3)', fontFamily:'var(--font-mono)' }}>
+            <p style={{ fontSize:11, color:'var(--text3)', fontFamily:'var(--font-body)' }}>
               {a.configSubtitle}
             </p>
           </div>
@@ -198,7 +203,7 @@ function ConfigModal({ config, onChange, onClose, stadiaKeySet }) {
         {/* Preset bar */}
         <div style={{ padding:'10px 24px', borderBottom:'1px solid var(--border)',
           background:'var(--bg)', display:'flex', alignItems:'center', gap:8, flexShrink:0 }}>
-          <span style={{ fontSize:11, color:'var(--text3)', whiteSpace:'nowrap', fontFamily:'var(--font-mono)' }}>{a.presetLabel}</span>
+          <span style={{ fontSize:11, color:'var(--text3)', whiteSpace:'nowrap', fontFamily:'var(--font-body)' }}>{a.presetLabel}</span>
           <select
             value={selectedPresetId}
             onChange={e => applyPreset(e.target.value)}
@@ -210,7 +215,7 @@ function ConfigModal({ config, onChange, onClose, stadiaKeySet }) {
 
           {selectedPresetId && (
             <button onClick={() => applyPreset(selectedPresetId)} title={a.revertPresetTitle}
-              style={{ background:'none', border:'1px solid var(--border)', color:'var(--gold)',
+              style={{ background:'none', border:'1px solid var(--border)', color:'var(--accent)',
                 borderRadius:5, padding:'4px 8px', fontSize:13, cursor:'pointer',
                 flexShrink:0 }}>
               ↺
@@ -233,10 +238,10 @@ function ConfigModal({ config, onChange, onClose, stadiaKeySet }) {
                 onChange={e => setPresetName(e.target.value)}
                 onKeyDown={e => { if (e.key==='Enter') commitSavePreset(); if (e.key==='Escape') { setNamingPreset(false); setPresetName('') } }}
                 placeholder={a.presetNamePlaceholder}
-                style={{ width:140, background:'var(--bg3)', border:'1px solid var(--gold)',
+                style={{ width:140, background:'var(--bg3)', border:'1px solid var(--accent)',
                   color:'var(--text)', borderRadius:5, padding:'4px 8px', fontSize:12 }}/>
               <button onClick={commitSavePreset}
-                style={{ background:'var(--gold)', border:'none', color:'#000',
+                style={{ background:'var(--accent)', border:'none', color:'var(--on-accent)',
                   borderRadius:5, padding:'4px 10px', fontSize:12, cursor:'pointer', fontWeight:600, flexShrink:0 }}>
                 ✓
               </button>
@@ -271,7 +276,7 @@ function ConfigModal({ config, onChange, onClose, stadiaKeySet }) {
 
           {/* Density */}
           <Section title={a.sectionDensity}/>
-          <SliderInput value={local.density} onChange={v=>set("density",v)} value={local.density} onChange={v=>set("density",v)} min={0} max={100} step={5} unit="%"
+          <SliderInput value={local.density} onChange={v=>set("density",v)} min={0} max={100} step={5} unit="%"
             label={a.cfgDensityLabel}
             help={a.cfgDensityHelp(local.density)}/>
 
@@ -279,7 +284,7 @@ function ConfigModal({ config, onChange, onClose, stadiaKeySet }) {
           <Section title={a.sectionClustering}/>
           <Toggle k="temporal_clustering" label={a.cfgClusterLabel}
             help={a.cfgClusterHelp}/>
-          <SliderInput value={local.event_gap_min} onChange={v=>set("event_gap_min",v)} value={local.event_gap_min} onChange={v=>set("event_gap_min",v)} min={5} max={1440} step={5}
+          <SliderInput value={local.event_gap_min} onChange={v=>set("event_gap_min",v)} min={5} max={1440} step={5}
             unit="min"
             label={a.cfgGapLabel}
             disabled={!local.temporal_clustering}
@@ -303,7 +308,7 @@ function ConfigModal({ config, onChange, onClose, stadiaKeySet }) {
           <Section title={a.sectionQuality}/>
           <Toggle k="quality_filter" label={a.cfgQualFilterLabel}
             help={a.cfgQualFilterHelp}/>
-          <SliderInput value={local.min_quality} onChange={v=>set("min_quality",v)} value={local.min_quality} onChange={v=>set("min_quality",v)} min={0} max={1} step={0.01} unit=""
+          <SliderInput value={local.min_quality} onChange={v=>set("min_quality",v)} min={0} max={1} step={0.01} unit=""
             label={a.cfgQualThreshLabel}
             disabled={!local.quality_filter}
             help={a.cfgQualThreshHelp(local.min_quality.toFixed(2))}/>
@@ -312,7 +317,7 @@ function ConfigModal({ config, onChange, onClose, stadiaKeySet }) {
           <Section title={a.sectionDuplicates}/>
           <Toggle k="remove_duplicates" label={a.cfgDedupLabel}
             help={a.cfgDedupHelp}/>
-          <SliderInput value={local.similarity_threshold} onChange={v=>set("similarity_threshold",v)} value={local.similarity_threshold} onChange={v=>set("similarity_threshold",v)} min={0.5} max={1} step={0.01} unit=""
+          <SliderInput value={local.similarity_threshold} onChange={v=>set("similarity_threshold",v)} min={0.5} max={1} step={0.01} unit=""
             label={a.cfgSimLabel}
             disabled={!local.remove_duplicates}
             help={a.cfgSimHelp(local.similarity_threshold.toFixed(2))}/>
@@ -327,9 +332,9 @@ function ConfigModal({ config, onChange, onClose, stadiaKeySet }) {
           <Toggle k="fill_empty_with_map" label={a.cfgMapLabel}
             help={a.cfgMapHelp}/>
           {local.fill_empty_with_map && !stadiaKeySet && (
-            <p style={{ fontSize: 10, color: 'var(--text3)', marginTop: -4, marginBottom: 8, paddingLeft: 4 }}>
+            <p style={{ fontSize:11, color: 'var(--text3)', marginTop: -4, marginBottom: 8, paddingLeft: 4 }}>
               {a.stadiaHint(a.stadiaConfigLink).split(a.stadiaConfigLink)[0]}
-              <a href="/config" style={{ color: 'var(--gold)' }}>{a.stadiaConfigLink}</a>
+              <a href="/config" style={{ color: 'var(--accent)' }}>{a.stadiaConfigLink}</a>
               {a.stadiaHint(a.stadiaConfigLink).split(a.stadiaConfigLink)[1]}
             </p>
           )}
@@ -368,79 +373,12 @@ function ConfigModal({ config, onChange, onClose, stadiaKeySet }) {
   )
 }
 
-// ── Main AlbumsPage ────────────────────────────────────────────────────────────
-// ── Minimal project list modal for AlbumsPage ────────────────────────────────
-function ProjectListModal({ onClose, onLoad }) {
-  const a = useT().albums
-  const [projects, setProjects] = useState([])
-  const [loading, setLoading]   = useState(true)
-  useEffect(() => {
-    axios.get('/api/projects')
-      .then(r => setProjects(r.data || []))
-      .catch(() => {})
-      .finally(() => setLoading(false))
-  }, [])
-
-  const fmt = iso => {
-    if (!iso) return ''
-    const d = new Date(iso)
-    return d.toLocaleDateString(a.localeDateLocale) + ' ' + d.toLocaleTimeString(a.localeDateLocale, { hour:'2-digit', minute:'2-digit' })
-  }
-
-  return (
-    <div style={{ position:'fixed', inset:0, background:'rgba(0,0,0,0.72)',
-      zIndex:9400, display:'flex', alignItems:'center', justifyContent:'center' }}>
-      <div style={{ background:'var(--bg2)', border:'1px solid var(--border)',
-        borderRadius:12, padding:28, width:480, maxHeight:'80vh',
-        display:'flex', flexDirection:'column', boxShadow:'0 24px 80px rgba(0,0,0,0.7)' }}>
-        <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', marginBottom:18 }}>
-          <h3 style={{ fontFamily:'var(--font-display)', fontWeight:300, fontSize:18 }}>
-            {a.openProjectModalTitle}
-          </h3>
-          <button onClick={onClose}
-            style={{ background:'none', border:'1px solid var(--border)', color:'var(--text3)',
-              borderRadius:5, width:28, height:28, cursor:'pointer', fontSize:14 }}>✕</button>
-        </div>
-        <div style={{ flex:1, overflowY:'auto' }}>
-          {loading && <p style={{ color:'var(--text3)', fontSize:13, textAlign:'center', padding:20 }}>{a.projectLoading}</p>}
-          {!loading && projects.length === 0 && (
-            <div style={{ textAlign:'center', padding:32 }}>
-              <p style={{ fontSize:13, color:'var(--text3)' }}>{a.noProjectsSaved}</p>
-              <p style={{ fontSize:11, color:'var(--text3)', marginTop:6 }}>
-                {a.noProjectsHint}
-              </p>
-            </div>
-          )}
-          {projects.map(proj => (
-            <div key={proj.id}
-              onClick={() => onLoad(proj.id)}
-              style={{ display:'flex', alignItems:'center', gap:12, padding:'10px 12px',
-                borderRadius:7, cursor:'pointer', marginBottom:4,
-                border:'1px solid var(--border)', background:'var(--bg3)',
-                transition:'background 0.1s' }}
-              onMouseEnter={e => e.currentTarget.style.background='var(--bg)'}
-              onMouseLeave={e => e.currentTarget.style.background='var(--bg3)'}>
-              <div style={{ flex:1 }}>
-                <p style={{ fontWeight:600, fontSize:13, color:'var(--text)', marginBottom:2 }}>
-                  {proj.name || a.unnamedProject}
-                </p>
-                <p style={{ fontSize:11, color:'var(--text3)', fontFamily:'var(--font-mono)' }}>
-                  {proj.album_name && `${proj.album_name} · `}{fmt(proj.updated_at || proj.created_at)}
-                </p>
-              </div>
-              <span style={{ fontSize:13, color:'var(--gold)' }}>→</span>
-            </div>
-          ))}
-        </div>
-      </div>
-    </div>
-  )
-}
-
+// ── Album choice, then size and style ──────────────────────────────────────────
 export default function AlbumsPage() {
   const navigate = useNavigate()
-  const t = useT()
+  const { lang, t } = useLang()
   const a = t.albums
+  const c = t.create
 
   const [albums, setAlbums]               = useState([])
   const [profiles, setProfiles]           = useState([])
@@ -450,7 +388,8 @@ export default function AlbumsPage() {
   const [selectedProfile, setSelectedProfile] = useState('')
   const [generating, setGenerating]       = useState(false)
   const [cancelConfirm, setCancelConfirm]  = useState(false)  // show 'Sei sicuro?' inline
-  const [showProjects, setShowProjects]     = useState(false)  // open project list modal
+  const [step, setStep]                   = useState('photos')
+  const [style, setStyle]                 = useState(null)     // theme name | 'format' | null = default
   const abortRef = useRef(null)  // AbortController for the current request
   const [error, setError]                 = useState(null)
   const [stadiaKeySet, setStadiaKeySet]   = useState(false)
@@ -476,6 +415,11 @@ export default function AlbumsPage() {
       }
     }).catch(e => setError(e.message)).finally(() => setLoading(false))
   }, [])
+
+  const format = profiles.find(p => p.id === selectedProfile)
+  // A print format with its own cover or section pages keeps that look unless a style is picked.
+  const styleId = style || (format?.cover?.front || format?.divider_style ? 'format' : 'Modern')
+  const theme = STUDIO_THEMES.find(x => x.name === styleId) || null
 
   const toggleAlbum = (id) => {
     setAiSelected(null)
@@ -513,12 +457,13 @@ export default function AlbumsPage() {
         const ds = migrateDividerStyle(prof?.divider_style)
         return {
           page_type_id: '__divider__',
-          page_type: { id:'__divider__', label:'Divisore album', slots:[] },
+          page_type: { id:'__divider__', label:a.multiAlbumCover, slots:[] },
           items: [],
           _album_divider: true,
           _album_info: {
             albumName:     albumData.albumName      || '',
             assetCount:    albumData.assetCount     || 0,
+            countLabel:    t.divider.defaultPhotoCount(albumData.assetCount || 0),
             dateRange:     albumData.dateRange      || '',
             description:   albumData.description    || '',
             best_photo_id: albumData.best_photo_id  || null,
@@ -537,10 +482,9 @@ export default function AlbumsPage() {
 
       if (selectedAlbums.length === 1) {
         // ── Single album ────────────────────────────────────────────────────
-        const _lang = localStorage.getItem('photobook_lang') || 'it'
         const r = await axios.post('/api/layout/generate', {
           album_id: selectedAlbums[0], profile_id: selectedProfile,
-          config: { ...genConfig, lang: _lang, ...(aiSelected?.album===selectedAlbums[0]?{ai_selected_ids:aiSelected.ids}:{}) },
+          config: { ...genConfig, lang, ...(aiSelected?.album===selectedAlbums[0]?{ai_selected_ids:aiSelected.ids}:{}) },
         }, { signal: controller.signal })
         const { photo_transforms = {}, ...layoutData } = r.data
         const albumData = r.data.album || {}
@@ -559,18 +503,14 @@ export default function AlbumsPage() {
 
         // Shift page_num by +1 for the divider inserted at index 0
         const correctedLogs = (layoutData.page_logs || []).map(pl => ({...pl, page_num: pl.page_num + 1}))
-        sessionStorage.setItem('photobook_layout', JSON.stringify({ ...layoutData, page_logs: correctedLogs, pages, gen_config: genConfig }))
-        if (Object.keys(shiftedTransforms).length > 0)
-          sessionStorage.setItem('photobook_transforms', JSON.stringify(shiftedTransforms))
-        else
-          sessionStorage.removeItem('photobook_transforms')
+        startDraft(applyBookStyle({ ...layoutData, page_logs: correctedLogs, pages, gen_config: genConfig }, theme), shiftedTransforms)
       } else {
         // ── Multi-album: concatenate with divider pages ────────────────────────
         const results = await Promise.all(
           selectedAlbums.map(id =>
             axios.post('/api/layout/generate', {
               album_id: id, profile_id: selectedProfile,
-              config: { ...genConfig, lang: localStorage.getItem('photobook_lang') || 'it' },
+              config: { ...genConfig, lang },
             }, { signal: controller.signal })
           )
         )
@@ -629,11 +569,7 @@ export default function AlbumsPage() {
           _album_ids:   results.map(r => r.data.album?.id).filter(Boolean),
           _album_names: results.map(r => r.data.album?.albumName || ''),
         }
-        sessionStorage.setItem('photobook_layout', JSON.stringify(mergedLayout))
-        if (Object.keys(allTransforms).length > 0)
-          sessionStorage.setItem('photobook_transforms', JSON.stringify(allTransforms))
-        else
-          sessionStorage.removeItem('photobook_transforms')
+        startDraft(applyBookStyle(mergedLayout, theme), allTransforms)
       }
       navigate('/preview')
     } catch (e) {
@@ -650,268 +586,168 @@ export default function AlbumsPage() {
   }
 
 
-  const loadProject = async (pid) => {
-    try {
-      const r = await axios.get(`/api/projects/${pid}`)
-      const data = r.data
-      sessionStorage.setItem('photobook_layout', JSON.stringify({
-        album:     data.album,
-        profile:   data.profile,
-        pages:     data.pages,
-        locations: data.locations || [],
-        page_logs: data.page_logs || [],
-      }))
-      if (data.photo_transforms && Object.keys(data.photo_transforms).length > 0)
-        sessionStorage.setItem('photobook_transforms', JSON.stringify(data.photo_transforms))
-      else
-        sessionStorage.removeItem('photobook_transforms')
-      sessionStorage.setItem('photobook_project_id', pid)
-      navigate('/preview')
-    } catch (e) {
-      alert(a.loadProjectError(e.response?.data?.detail || e.message))
-    }
-  }
-
   const filtered = albums.filter(al => al.albumName?.toLowerCase().includes(search.toLowerCase()))
 
-  // Count active options for badge
-  const activeCount = [
-    genConfig.temporal_clustering,
-    genConfig.favorites_full_page,
-    genConfig.face_crop,
-    !genConfig.face_crop,
-    genConfig.quality_filter,
-    genConfig.remove_duplicates,
-    genConfig.rhythm_alternation,
-    !genConfig.rhythm_alternation,
-    genConfig.fill_empty_with_map,
-    genConfig.auto_captions,
-    genConfig.density !== 75,
-    genConfig.photo_badges,
-    genConfig.event_caption_pages,
-  ].filter(Boolean).length
+  const chosen = selectedAlbums.map(id => albums.find(al => al.id === id)).filter(Boolean)
+  const photoTotal = chosen.reduce((sum, al) => sum + (al.assetCount || 0), 0)
+  const goTo = next => { setStep(next); document.querySelector('.main-content')?.scrollTo(0, 0) }
+  const setLimit = n => setGenConfig(prev => {
+    const next = { ...prev, curation_target: n }
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(next))
+    return next
+  })
 
-  if (loading) return (
-    <div style={{ display:'flex', alignItems:'center', justifyContent:'center', height:'100%', flexDirection:'column', gap:12 }}>
-      <span className="spinner" style={{ width:32, height:32 }}/>
-      <p className="text-muted">{a.loading}</p>
+  if (loading) return <div className="empty-state" role="status"><span className="spinner"/><p className="mt-2">{a.loading}</p></div>
+  if (error) return <div className="empty-state"><h2>{a.errorTitle}</h2><p>{error}</p></div>
+
+  const summary = (
+    <div className="summary" aria-live="polite">
+      {chosen.length === 0 ? c.none : <>
+        <strong>{chosen.map(al => al.albumName).join(', ')}</strong>
+        {c.selected(chosen.length, aiSelected ? aiSelected.ids.length : photoTotal)}
+      </>}
     </div>
   )
 
-  if (error) return (
-    <div className="empty-state" style={{ padding:'80px 40px' }}>
-      <div className="icon">⚠️</div>
-      <h3>{a.errorTitle}</h3>
-      <p>{error}</p>
+  if (step === 'photos') return (
+    <div className="create-page">
+      <header className="page-header">
+        <FlowSteps current="photos"/>
+        <div className="flex justify-between items-center">
+          <div><h1>{c.photosTitle}</h1><p>{c.photosHint}</p></div>
+          <div className="search">
+            <Icon name="search"/>
+            <input className="form-input" type="search" aria-label={c.search} placeholder={c.search}
+              value={search} onChange={e => setSearch(e.target.value)}/>
+          </div>
+        </div>
+      </header>
+      <div className="page-body">
+        {filtered.length === 0 ? (
+          <div className="empty-state">
+            <Icon name="photos" size={32}/>
+            <h2>{a.noAlbums}</h2>
+            <p>{albums.length === 0 ? a.noAlbumsImmich : a.noAlbumsSearch(search)}</p>
+          </div>
+        ) : (
+          <div className="album-grid">
+            {filtered.map(album => {
+              const on = selectedAlbums.includes(album.id)
+              return (
+                <button key={album.id} type="button" className="album-card" aria-pressed={on} onClick={() => toggleAlbum(album.id)}>
+                  <span className="album-thumb">
+                    {album.albumThumbnailAssetId && <img src={`/api/thumb/${album.albumThumbnailAssetId}?size=preview`} alt="" loading="lazy"/>}
+                    {on && <span className="album-check"><Icon name="check"/></span>}
+                  </span>
+                  <span className="album-info">
+                    <strong>{album.albumName}</strong>
+                    <span>{a.photos(album.assetCount || 0)}{album.endDate &&
+                      ` · ${new Date(album.endDate).toLocaleDateString(a.localeDateLocale, { month:'short', year:'numeric', timeZone:'UTC' })}`}</span>
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+        )}
+      </div>
+      <div className="action-bar">
+        {summary}
+        <button className="btn btn-primary btn-lg" disabled={!chosen.length} onClick={() => goTo('style')}>{c.continue}</button>
+      </div>
     </div>
   )
 
   return (
-    <>
-      <div className="page-header">
-        <h2>{a.title}</h2>
-        <p>{a.subtitle}</p>
-      </div>
-
+    <div className="create-page">
+      <header className="page-header">
+        <FlowSteps current="style" onStep={{ photos: generating ? null : () => goTo('photos') }}/>
+        <h1>{c.styleTitle}</h1><p>{c.styleHint}</p>
+      </header>
       <div className="page-body">
-        <div className="card" style={{ marginBottom:24 }}>
-          <div className="flex gap-4 items-center" style={{ flexWrap:'wrap' }}>
-
-            {/* Profile selector */}
-            <div style={{ flex:1, minWidth:200 }}>
-              <label className="form-label">{a.profileLabel}</label>
-              {profiles.length === 0 ? (
-                <p className="text-sm" style={{ color:'var(--accent)' }}>
-                  {a.noProfiles}{' '}
-                  <a href="#" onClick={()=>navigate('/profiles')} style={{ color:'var(--gold)' }}>{a.noProfilesLink}</a>
-                </p>
-              ) : (
-                <select className="form-select" value={selectedProfile}
-                  onChange={e => { setSelectedProfile(e.target.value); localStorage.setItem(LAST_PROFILE_KEY, e.target.value) }}>
-                  {profiles.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}
-                </select>
-              )}
-            </div>
-
-            {/* Search */}
-            <div style={{ flex:2, minWidth:200 }}>
-              <label className="form-label">{a.searchLabel}</label>
-              <input className="form-input" placeholder={a.searchPlaceholder}
-                value={search} onChange={e=>setSearch(e.target.value)}/>
-            </div>
-
-            {/* Generate + config */}
-            <div style={{ alignSelf:'flex-end', display:'flex', gap:6, alignItems:'center' }}>
-              {generating ? (
-                <div style={{ display:'flex', gap:6, alignItems:'center' }}>
-                  {/* Spinner + label */}
-                  <div style={{ display:'flex', alignItems:'center', gap:8,
-                    padding:'8px 14px', background:'var(--bg3)', border:'1px solid var(--border)',
-                    borderRadius:7, fontSize:13, color:'var(--text2)' }}>
-                    <span className="spinner" style={{ width:14, height:14, flexShrink:0 }}/>
-                    {a.generating}
-                  </div>
-                  {/* Cancel button */}
-                  <button
-                    onClick={cancelGenerate}
-                    style={{
-                      padding:'8px 14px', fontSize:13, borderRadius:7, cursor:'pointer',
-                      border: cancelConfirm
-                        ? '1px solid var(--red,#e05050)'
-                        : '1px solid var(--border)',
-                      background: cancelConfirm
-                        ? 'rgba(224,80,80,0.13)'
-                        : 'var(--bg3)',
-                      color: cancelConfirm ? 'var(--red,#e05050)' : 'var(--text2)',
-                      transition: 'all 0.15s',
-                      fontWeight: cancelConfirm ? 600 : 400,
-                    }}>
-                    {cancelConfirm ? a.cancelGenerateConfirm : a.cancelGenerateBtn}
+        <section className="choice-section">
+          <h2>{c.format}</h2>
+          <p>{c.formatHint} <Link to="/profiles">{c.manage}</Link></p>
+          {profiles.length === 0 ? <p>{a.noProfiles} <Link to="/profiles">{a.noProfilesLink}</Link></p> : (
+            <div className="format-grid">
+              {profiles.map(p => {
+                const [w, h] = getPageDims(p)
+                const k = 46 / Math.max(w, h)
+                const mm = p.page_size_mm && (p.orientation === 'landscape' ? [Math.max(...p.page_size_mm), Math.min(...p.page_size_mm)] : p.page_size_mm)
+                return (
+                  <button key={p.id} type="button" className="choice" aria-pressed={selectedProfile === p.id} disabled={generating}
+                    onClick={() => { setSelectedProfile(p.id); localStorage.setItem(LAST_PROFILE_KEY, p.id) }}>
+                    <span className="format-shape"><i style={{ width: w * k, height: h * k }}/></span>
+                    <span><strong>{p.name}</strong><small>{mm ? `${Math.round(mm[0])} × ${Math.round(mm[1])} mm` : p.page_size}</small></span>
                   </button>
-                </div>
-              ) : (
-                <div style={{ display:'flex', gap:6, alignItems:'center' }}>
-                  <button className="btn btn-primary btn-lg"
-                    onClick={generate}
-                    disabled={!selectedAlbums.length || !selectedProfile}>
-                    {a.generateBtn2}
-                  </button>
-                  <button className="btn btn-lg"
-                    onClick={() => setShowProjects(true)}
-                    title={a.openProjectTitle}>
-                    {a.openProjectBtn}
-                  </button>
-                </div>
-              )}
-
-              {/* Gear icon with badge */}
-              <div style={{ position:'relative' }}>
-                <button className="btn btn-sm" title={a.configTitle}
-                  onClick={() => setShowConfig(true)}
-                  style={{ width:36, height:36, fontSize:16, padding:0,
-                    display:'flex', alignItems:'center', justifyContent:'center',
-                    background: activeCount > 0 ? 'var(--gold-dim)' : undefined,
-                    borderColor: activeCount > 0 ? 'var(--gold)' : undefined }}>
-                  ⚙
-                </button>
-                {activeCount > 0 && (
-                  <span style={{
-                    position:'absolute', top:-5, right:-5,
-                    width:16, height:16, borderRadius:'50%',
-                    background:'var(--gold)', color:'#000',
-                    fontSize:9, fontWeight:700, display:'flex',
-                    alignItems:'center', justifyContent:'center',
-                    pointerEvents:'none',
-                  }}>{activeCount}</span>
-                )}
-              </div>
-
-            </div>
-          </div>
-
-          {!generating && selectedAlbums.length===1 && <>
-            <AIPhotoPicker key={selectedAlbums[0]} albumId={selectedAlbums[0]} count={20}
-              onApply={ids=>setAiSelected({album:selectedAlbums[0],ids})}/>
-            {aiSelected?.album===selectedAlbums[0]&&
-              <div className="flex gap-2 text-sm" style={{alignItems:'center',marginBottom:8}}>
-                <span>{aiSelected.ids.length} {t.aiPlanner.selectedForBook}</span>
-                <button className="btn btn-sm" onClick={()=>setAiSelected(null)}>{t.aiPlanner.clear}</button>
-              </div>}
-          </>}
-          {/* Selected albums */}
-          {selectedAlbums.length > 0 && (
-            <div className="flex gap-2 mt-2" style={{ flexWrap:'wrap' }}>
-              {selectedAlbums.map(id => {
-                const al = albums.find(x=>x.id===id)
-                return al ? (
-                  <span key={id} className="tag gold">
-                    {al.albumName}
-                    <span style={{ cursor:'pointer', marginLeft:6, opacity:0.7 }}
-                      onClick={()=>toggleAlbum(id)}>✕</span>
-                  </span>
-                ) : null
+                )
               })}
             </div>
           )}
+        </section>
 
-          {/* Active options summary */}
-          {activeCount > 0 && (
-            <div style={{ marginTop:10, display:'flex', gap:6, flexWrap:'wrap', alignItems:'center' }}>
-              <span style={{ fontSize:11, color:'var(--text3)' }}>{a.activeOptions}</span>
-              {genConfig.temporal_clustering && (
-                <span className="tag">{a.tagClustering(genConfig.event_gap_min)}</span>
-              )}
-              {genConfig.favorites_full_page && <span className="tag">{a.tagFavorites}</span>}
-              {genConfig.face_crop && <span className="tag">{a.tagFacesOn}</span>}
-              {!genConfig.face_crop && <span className="tag">{a.tagFacesOff}</span>}
-              {genConfig.quality_filter && (
-                <span className="tag">{a.tagQuality((genConfig.min_quality*100).toFixed(0))}</span>
-              )}
-              {genConfig.remove_duplicates && (
-                <span className="tag">{a.tagDedup((genConfig.similarity_threshold*100).toFixed(0))}</span>
-              )}
-              {genConfig.rhythm_alternation && <span className="tag">{a.tagRhythm}</span>}
-              {!genConfig.rhythm_alternation && <span className="tag">{a.tagRhythmOff}</span>}
-              {genConfig.fill_empty_with_map && <span className="tag">{a.tagMapFill}</span>}
-              {genConfig.auto_captions && <span className="tag">{a.tagCaptions}</span>}
-              {genConfig.density !== 75 && (
-                <span className="tag">{a.tagDensity(genConfig.density)}</span>
-              )}
-              {genConfig.photo_badges && <span className="tag">{a.tagBadges}</span>}
-              {genConfig.event_caption_pages && <span className="tag">{a.tagEventCaptions}</span>}
+        <section className="choice-section">
+          <h2>{c.style}</h2>
+          <p>{c.styleSub}</p>
+          <div className="style-grid">
+            {[...STUDIO_THEMES, null].map(theme => {
+              const id = theme?.name || 'format'
+              const look = theme || { paper: '#f0ece4', ink: '#25282c', font: 'sans', align: 'left' }
+              return (
+                <button key={id} type="button" className="choice" aria-pressed={styleId === id} disabled={generating} onClick={() => setStyle(id)}>
+                  <span className="style-sample" style={{ background: look.paper, color: look.ink, textAlign: look.align,
+                    fontStyle: look.italic ? 'italic' : 'normal', fontFamily: look.font === 'serif' ? 'Georgia, serif' : 'Arial, sans-serif' }}>
+                    <span className="art-photo">{chosen[0]?.albumThumbnailAssetId &&
+                      <img src={`/api/thumb/${chosen[0].albumThumbnailAssetId}`} alt=""/>}</span>
+                    <span>{c.sample}</span>
+                  </span>
+                  <strong>{theme ? theme.name : c.formatStyle}</strong>
+                </button>
+              )
+            })}
+          </div>
+        </section>
+
+        <section className="choice-section">
+          <h2>{c.selection}</h2>
+          <p>{c.selectionHint}</p>
+          <div className="option-row">
+            <label htmlFor="photo-limit">{c.limit}</label>
+            <select id="photo-limit" className="form-select" value={genConfig.curation_target || 0} disabled={generating}
+              onChange={e => setLimit(Number(e.target.value))}>
+              <option value={0}>{c.limitAll}</option>
+              {[20, 40, 60, 80, 100, 150, 200, 500].map(n => <option key={n} value={n}>{c.limitN(n)}</option>)}
+            </select>
+          </div>
+          {selectedAlbums.length === 1 && (
+            <div className="option-row">
+              <AIPhotoPicker key={selectedAlbums[0]} albumId={selectedAlbums[0]} count={20}
+                onApply={ids => setAiSelected({ album: selectedAlbums[0], ids })}/>
+              {aiSelected && <span className="flex gap-2 items-center text-sm">
+                {aiSelected.ids.length} {t.aiPlanner.selectedForBook}
+                <button className="btn btn-sm" onClick={() => setAiSelected(null)}>{t.aiPlanner.clear}</button>
+              </span>}
             </div>
           )}
-        </div>
-
-        {/* Album grid */}
-        {filtered.length === 0 ? (
-          <div className="empty-state">
-            <div className="icon">🖼️</div>
-            <h3>{a.noAlbums}</h3>
-            <p>{albums.length===0?a.noAlbumsImmich:a.noAlbumsSearch(search)}</p>
+          <div className="option-row">
+            <span>{a.configTitle}</span>
+            <button className="btn" disabled={generating} onClick={() => setShowConfig(true)}><Icon name="settings"/>{c.advanced}</button>
           </div>
-        ) : (
-          <div className="album-grid">
-            {filtered.map(album => (
-              <div key={album.id}
-                className={`album-card${selectedAlbums.includes(album.id)?' selected':''}`}
-                onClick={()=>toggleAlbum(album.id)}>
-                <div className="album-thumb">
-                  {album.albumThumbnailAssetId ? (
-                    <img src={`/api/thumb/${album.albumThumbnailAssetId}`} alt={album.albumName} loading="lazy"/>
-                  ) : (
-                    <div className="album-thumb-placeholder">📷</div>
-                  )}
-                  {selectedAlbums.includes(album.id) && (
-                    <div style={{ position:'absolute', top:8, right:8, background:'var(--gold)',
-                      borderRadius:'50%', width:24, height:24, display:'flex',
-                      alignItems:'center', justifyContent:'center',
-                      fontSize:14, fontWeight:700, color:'#0a0a0c' }}>✓</div>
-                  )}
-                </div>
-                <div className="album-info">
-                  <h3>{album.albumName}</h3>
-                  <p>{a.photos(album.assetCount||0)}{album.endDate?` · ${album.endDate?.slice(0,7)}`:''}</p>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
+        </section>
       </div>
 
-      {showConfig && (
-        <ConfigModal
-          config={genConfig}
-          onChange={setGenConfig}
-          onClose={() => setShowConfig(false)}
-          stadiaKeySet={stadiaKeySet}/>
-      )}
-      {showProjects && (
-        <ProjectListModal
-          onClose={() => setShowProjects(false)}
-          onLoad={loadProject}/>
-      )}
-    </>
+      <div className="action-bar">
+        {!generating && <button className="btn btn-lg" onClick={() => goTo('photos')}>{c.back}</button>}
+        {summary}
+        {generating
+          ? <button className={`btn btn-lg${cancelConfirm ? ' btn-danger' : ''}`} onClick={cancelGenerate}>
+              {cancelConfirm ? a.cancelGenerateConfirm : a.cancelGenerateBtn}</button>
+          : null}
+        <button className="btn btn-primary btn-lg" onClick={generate} disabled={generating || !chosen.length || !selectedProfile}>
+          {generating ? <><span className="spinner"/>{a.generating}</> : c.make}
+        </button>
+      </div>
+
+      {showConfig && <ConfigModal config={genConfig} onChange={setGenConfig} onClose={() => setShowConfig(false)} stadiaKeySet={stadiaKeySet}/>}
+    </div>
   )
 }
-

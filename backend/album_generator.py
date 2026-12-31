@@ -537,7 +537,10 @@ def _filter_quality(photos: list[Photo], threshold: float, log: Log) -> tuple[li
     out, excluded = [], []
     for p in photos:
         q = _photo_quality(p)
-        if q >= threshold:
+        # The score comes from pixel size. Unknown size is not evidence of a bad photo.
+        exif = p.get("exifInfo") or {}
+        known = exif.get("exifImageWidth") or exif.get("imageWidth")
+        if q >= threshold or not known:
             out.append(p)
         else:
             log.append(f"  ESCLUSA qualità={q:.2f} < {threshold:.2f}: {p.get('originalFileName','?')}")

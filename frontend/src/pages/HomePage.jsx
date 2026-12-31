@@ -1,319 +1,124 @@
-/**
- * HomePage.jsx — Dashboard principale di PhotoBook Studio.
- * Landing page con stato sistema, accesso rapido ai progetti e CTA principale.
- */
 import { useState, useEffect } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import axios from 'axios'
 import { useT } from '../i18n.jsx'
+import { openSavedBook } from '../utils/bookSession'
+import Icon from '../components/Icon'
+import ProductArt from '../components/ProductArt'
 
-// ── Stat card ─────────────────────────────────────────────────────────────────
-function StatCard({ icon, value, label, sub, onClick, accent = false, disabled = false }) {
-  const [hover, setHover] = useState(false)
+function Project({ title, meta, photo, onOpen, onDelete, deleteLabel }) {
   return (
-    <div
-      onClick={disabled ? undefined : onClick}
-      onMouseEnter={() => !disabled && setHover(true)}
-      onMouseLeave={() => setHover(false)}
-      style={{
-        flex: 1, minWidth: 160,
-        background: hover ? 'var(--bg3)' : 'var(--bg2)',
-        border: `1px solid ${accent && !disabled ? 'rgba(212,170,90,0.35)' : 'var(--border)'}`,
-        borderRadius: 10, padding: '20px 22px',
-        cursor: disabled ? 'default' : 'pointer',
-        transition: 'background 0.15s, border-color 0.15s, transform 0.15s',
-        transform: hover ? 'translateY(-2px)' : 'none',
-        opacity: disabled ? 0.5 : 1,
-      }}>
-      <div style={{ fontSize: 28, marginBottom: 10 }}>{icon}</div>
-      <div style={{
-        fontSize: 32, fontWeight: 700, lineHeight: 1,
-        color: accent ? 'var(--gold)' : 'var(--text)',
-        fontFamily: "'JetBrains Mono', monospace",
-        marginBottom: 4,
-      }}>{value}</div>
-      <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text2)', marginBottom: 3 }}>{label}</div>
-      {sub && <div style={{ fontSize: 11, color: 'var(--text3)', fontFamily: "'JetBrains Mono', monospace" }}>{sub}</div>}
+    <div className="project">
+      <button type="button" className="project-open" onClick={onOpen}>
+        <span className="project-cover">
+          {photo ? <img src={`/api/thumb/${encodeURIComponent(photo)}?size=preview`} alt="" loading="lazy"/> : <Icon name="pages" size={32}/>}
+        </span>
+        <strong>{title}</strong>
+        <span>{meta}</span>
+      </button>
+      {onDelete && <button type="button" className="icon-btn" aria-label={`${deleteLabel}: ${title}`} onClick={onDelete}><Icon name="trash"/></button>}
     </div>
   )
 }
 
-// ── Project row ───────────────────────────────────────────────────────────────
-function ProjectRow({ project, onOpen, onDelete, th }) {
-  const [hover, setHover] = useState(false)
-  const fmt = iso => {
-    if (!iso) return ''
-    const d = new Date(iso)
-    const now = new Date()
-    const diffH = (now - d) / 3_600_000
-    if (diffH < 1)   return th.timeMin(Math.round(diffH * 60))
-    if (diffH < 24)  return th.timeHour(Math.round(diffH))
-    if (diffH < 168) return th.timeDays(Math.round(diffH / 24))
-    return d.toLocaleDateString('it-IT')
-  }
-
-  return (
-    <div
-      onMouseEnter={() => setHover(true)}
-      onMouseLeave={() => setHover(false)}
-      style={{
-        display: 'flex', alignItems: 'center', gap: 14,
-        padding: '12px 16px', borderRadius: 8,
-        background: hover ? 'var(--bg3)' : 'transparent',
-        border: '1px solid transparent',
-        borderColor: hover ? 'var(--border)' : 'transparent',
-        transition: 'all 0.12s', cursor: 'pointer',
-      }}
-      onClick={() => onOpen(project.id)}>
-      <div style={{ fontSize: 22, flexShrink: 0 }}>📂</div>
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text)',
-          overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-          {project.name || th.unnamedProject}
-        </div>
-        <div style={{ fontSize: 11, color: 'var(--text3)', fontFamily: "'JetBrains Mono', monospace", marginTop: 2 }}>
-          {[project.album_name, project.profile_name, project.page_count ? `${project.page_count} pag.` : null]
-            .filter(Boolean).join(' · ')}
-        </div>
-      </div>
-      <div style={{ fontSize: 11, color: 'var(--text3)', fontFamily: "'JetBrains Mono', monospace",
-        flexShrink: 0, textAlign: 'right' }}>
-        {fmt(project.updated_at || project.saved_at)}
-      </div>
-      {hover && (
-        <button
-          onClick={e => { e.stopPropagation(); onDelete(project.id, project.name) }}
-          style={{ background: 'none', border: 'none', color: 'var(--text3)',
-            cursor: 'pointer', fontSize: 14, padding: '2px 4px', flexShrink: 0,
-            borderRadius: 4, lineHeight: 1 }}
-          title={th.deleteProjectTitle}>
-          🗑
-        </button>
-      )}
-      <div style={{ fontSize: 14, color: 'var(--gold)', flexShrink: 0 }}>→</div>
-    </div>
-  )
-}
-
-// ── Main HomePage ─────────────────────────────────────────────────────────────
-export default function HomePage() {
+export default function HomePage({ status }) {
   const t = useT()
   const th = t.home
   const navigate = useNavigate()
-  const [connected, setConnected] = useState(null)   // null=checking, true, false
-  const [profileCount, setProfileCount] = useState(null)
   const [projects, setProjects] = useState([])
-  const [loading, setLoading] = useState(true)
+  const [calendars, setCalendars] = useState([])
+  const [photos, setPhotos] = useState([])
+  const [showAll, setShowAll] = useState(false)
+  const [error, setError] = useState('')
 
   useEffect(() => {
-    Promise.all([
-      axios.get('/api/config/test').then(r => setConnected(r.data.connected)).catch(() => setConnected(false)),
-      axios.get('/api/profiles').then(r => setProfileCount(r.data.length)).catch(() => setProfileCount(0)),
-      axios.get('/api/projects').then(r => setProjects(r.data || [])).catch(() => setProjects([])),
-    ]).finally(() => setLoading(false))
+    axios.get('/api/projects').then(r => setProjects(r.data || [])).catch(() => {})
+    axios.get('/api/calendars').then(r => setCalendars(r.data || [])).catch(() => {})
+    axios.get('/api/albums')
+      .then(r => setPhotos((r.data || []).map(a => a.albumThumbnailAssetId).filter(Boolean).slice(0, 4)))
+      .catch(() => {})
   }, [])
 
-  const loadProject = async (pid) => {
+  const openBook = async id => {
     try {
-      const r = await axios.get(`/api/projects/${pid}`)
-      sessionStorage.setItem('photobook_layout', JSON.stringify({
-        album: r.data.album, profile: r.data.profile,
-        pages: r.data.pages, locations: r.data.locations || [],
-        page_logs: r.data.page_logs || [],
-      }))
-      if (r.data.photo_transforms && Object.keys(r.data.photo_transforms).length)
-        sessionStorage.setItem('photobook_transforms', JSON.stringify(r.data.photo_transforms))
-      else
-        sessionStorage.removeItem('photobook_transforms')
-      sessionStorage.setItem('photobook_project_id', pid)
+      openSavedBook(id, (await axios.get(`/api/projects/${id}`)).data)
       navigate('/preview')
-    } catch { alert(th.loadError) }
+    } catch { setError(th.loadError) }
+  }
+  const deleteBook = async p => {
+    if (!window.confirm(t.preview.projectDeleteConfirm(p.name))) return
+    await axios.delete(`/api/projects/${p.id}`)
+    setProjects(list => list.filter(x => x.id !== p.id))
   }
 
-  const deleteProject = async (pid, name) => {
-    if (!window.confirm(t.preview.projectDeleteConfirm(name))) return
-    await axios.delete(`/api/projects/${pid}`)
-    setProjects(p => p.filter(x => x.id !== pid))
-  }
-
-  const lastProject = projects[0] || null
-  const connOk = connected === true
-  const connFail = connected === false
+  const connection = status.connected === null ? t.connection.checking
+    : !status.connected ? t.connection.disconnected
+    : status.sourceType === 'local' ? t.connection.connectedLocal : t.connection.connected
+  const shown = showAll ? projects : projects.slice(0, 8)
 
   return (
-    <div style={{ maxWidth: 820, margin: '0 auto', padding: '40px 32px' }}>
-
-      {/* ── Header ── */}
-      <div style={{ marginBottom: 40 }}>
-        <h1 style={{
-          fontSize: 32, fontWeight: 700, color: 'var(--gold)',
-          fontFamily: "'Sora', sans-serif", letterSpacing: '-0.03em',
-          lineHeight: 1.1, margin: 0,
-        }}>
-          PhotoBook Studio
-        </h1>
-        <p style={{ fontSize: 14, color: 'var(--text3)', marginTop: 8 }}>
-          {th.subtitle}
-        </p>
-      </div>
-
-      {/* ── Status bar ── */}
-      <div style={{
-        display: 'flex', alignItems: 'center', gap: 10,
-        padding: '12px 16px', borderRadius: 8, marginBottom: 36,
-        background: connOk ? 'rgba(93,189,122,0.08)' : connFail ? 'rgba(224,80,80,0.08)' : 'var(--bg2)',
-        border: `1px solid ${connOk ? 'rgba(93,189,122,0.3)' : connFail ? 'rgba(224,80,80,0.3)' : 'var(--border)'}`,
-      }}>
-        <div style={{
-          width: 8, height: 8, borderRadius: '50%', flexShrink: 0,
-          background: connOk ? '#5dbd7a' : connFail ? '#e05050' : '#5a5650',
-          boxShadow: connOk ? '0 0 6px #5dbd7a' : connFail ? '0 0 6px #e05050' : 'none',
-        }}/>
-        <span style={{ fontSize: 13, color: connOk ? '#5dbd7a' : connFail ? '#e05050' : 'var(--text3)' }}>
-          {connected === null
-            ? th.checkingConn
-            : connOk
-            ? th.connected
-            : th.disconnected}
-        </span>
-        {connFail && (
-          <button onClick={() => navigate('/config')}
-            style={{ marginLeft: 'auto', padding: '4px 12px', fontSize: 11,
-              background: 'var(--bg3)', border: '1px solid var(--border)',
-              color: 'var(--text2)', borderRadius: 5, cursor: 'pointer' }}>
-            {th.configBtn}
-          </button>
-        )}
-      </div>
-
-      {/* ── Stat cards ── */}
-      <div style={{ display: 'flex', gap: 16, marginBottom: 36, flexWrap: 'wrap' }}>
-        <StatCard
-          icon="📐"
-          value={loading ? '…' : profileCount ?? 0}
-          label={th.profilesLabel}
-          sub={profileCount === 0 ? th.noProfilesSub : profileCount === 1 ? th.oneProfileSub : th.multiProfilesSub(profileCount)}
-          onClick={() => navigate('/profiles')}
-          accent={profileCount > 0}
-        />
-        <StatCard
-          icon="💾"
-          value={loading ? '…' : projects.length}
-          label={th.projectsLabel}
-          sub={projects.length === 0 ? th.noProjectsSub : th.lastProjectSub(projects[0]?.name)}
-          onClick={() => projects.length > 0 && loadProject(projects[0].id)}
-          accent={projects.length > 0}
-          disabled={projects.length === 0}
-        />
-        <StatCard
-          icon="🖼"
-          value="→"
-          label={th.albumsLabel}
-          sub={th.albumsSub}
-          onClick={() => navigate('/albums')}
-          accent
-        />
-      </div>
-
-      {/* ── Main CTA ── */}
-      <div style={{
-        background: 'linear-gradient(135deg, rgba(212,170,90,0.12) 0%, rgba(212,170,90,0.04) 100%)',
-        border: '1px solid rgba(212,170,90,0.3)',
-        borderRadius: 12, padding: '28px 32px', marginBottom: 36,
-        display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 24,
-        flexWrap: 'wrap',
-      }}>
-        <div>
-          <h2 style={{ fontSize: 18, fontWeight: 700, color: 'var(--text)', margin: 0, marginBottom: 6 }}>
-            {th.ctaTitle}
-          </h2>
-          <p style={{ fontSize: 13, color: 'var(--text3)', margin: 0 }}>
-            {th.ctaSubtitle}
-          </p>
+    <div className="home">
+      {status.connected === false && (
+        <div className="callout" role="status">
+          <span>{th.disconnected}</span>
+          <Link className="btn" to="/config">{th.openSettings}</Link>
         </div>
-        <button
-          onClick={() => navigate('/albums')}
-          disabled={!connOk}
-          style={{
-            padding: '12px 28px', fontSize: 14, fontWeight: 600,
-            background: connOk ? 'var(--gold)' : 'var(--bg3)',
-            color: connOk ? '#0a0a0c' : 'var(--text3)',
-            border: 'none', borderRadius: 8,
-            cursor: connOk ? 'pointer' : 'not-allowed',
-            transition: 'opacity 0.15s', flexShrink: 0,
-          }}>
-          {th.ctaBtn}
-        </button>
-      </div>
-
-      {/* ── Recent projects ── */}
-      {projects.length > 0 && (
+      )}
+      <section className="hero">
         <div>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-            marginBottom: 12 }}>
-            <h3 style={{ fontSize: 13, fontFamily: "'JetBrains Mono', monospace",
-              color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: '0.1em',
-              margin: 0, fontWeight: 400 }}>
-              {th.recentProjects}
-            </h3>
+          <h1>{th.heroTitle}</h1>
+          <p>{th.heroText}</p>
+          <div className="hero-actions">
+            <Link className="btn btn-primary btn-lg" to="/albums">{th.startBook}</Link>
+            <Link className="btn btn-lg" to="/calendar">{th.startCalendar}</Link>
           </div>
-          <div style={{ background: 'var(--bg2)', border: '1px solid var(--border)',
-            borderRadius: 10, overflow: 'hidden', padding: '6px 0' }}>
-            {projects.slice(0, 6).map(p => (
-              <ProjectRow
-                key={p.id} project={p}
-                onOpen={loadProject}
-                onDelete={deleteProject}
-                th={th}
-              />
+        </div>
+        <div className="hero-art"><ProductArt kind="book" photos={photos}/></div>
+      </section>
+
+      {(projects.length > 0 || calendars.length > 0) && (
+        <section>
+          <h2 className="section-title">{th.recent}</h2>
+          {error && <p role="alert" className="mb-4">{error}</p>}
+          <div className="project-grid">
+            {shown.map(p => (
+              <Project key={p.id} title={p.name || th.unnamedProject} photo={p.cover_asset_id}
+                meta={[p.album_name, t.preview.pages(p.page_count)].filter(Boolean).join(' · ')}
+                onOpen={() => openBook(p.id)} onDelete={() => deleteBook(p)} deleteLabel={th.deleteProjectTitle}/>
             ))}
-            {projects.length > 6 && (
-              <div style={{ padding: '8px 16px', fontSize: 11, color: 'var(--text3)',
-                textAlign: 'center', borderTop: '1px solid var(--border)', marginTop: 4 }}>
-                {th.moreProjects(projects.length - 6)}
-              </div>
-            )}
+            {calendars.slice(0, 4).map(c => (
+              <Project key={c.id} title={c.name} photo={c.cover_asset_id} meta={th.calendarMeta(c.year)}
+                onOpen={() => navigate(`/calendar?project=${encodeURIComponent(c.id)}`)}/>
+            ))}
           </div>
-        </div>
+          {projects.length > shown.length && <button className="btn mb-4" onClick={() => setShowAll(true)}>{th.showAll}</button>}
+        </section>
       )}
 
-      {/* ── Empty state (no projects yet) ── */}
-      {!loading && projects.length === 0 && profileCount === 0 && (
-        <div style={{ marginTop: 8, padding: '32px 0', textAlign: 'center',
-          color: 'var(--text3)', fontSize: 13 }}>
-          <p style={{ marginBottom: 20, lineHeight: 1.6 }}>
-            {th.getStartedHint} <strong style={{color:'var(--text2)'}}>1</strong> {th.getStartedStep1} →{' '}
-            <strong style={{color:'var(--text2)'}}>2</strong> {th.getStartedStep2} →{' '}
-            <strong style={{color:'var(--text2)'}}>3</strong> {th.getStartedStep3}
-          </p>
-          <button onClick={() => navigate('/profiles')}
-            style={{ padding: '10px 24px', fontSize: 13, background: 'var(--bg3)',
-              border: '1px solid var(--border)', color: 'var(--text2)',
-              borderRadius: 7, cursor: 'pointer' }}>
-            {th.createProfileBtn}
-          </button>
+      <section>
+        <h2 className="section-title">{th.products}</h2>
+        <div className="product-grid">
+          {[['book', '/albums'], ['calendar', '/calendar']].map(([kind, to]) => (
+            <Link key={kind} className="product" to={to}>
+              <span className="product-stage"><ProductArt kind={kind} photos={photos}/></span>
+              <h3>{th[kind]}</h3><p>{th[`${kind}Text`]}</p>
+            </Link>
+          ))}
+          {['card', 'print'].map(kind => (
+            <div key={kind} className="product soon">
+              <span className="product-stage"><ProductArt kind={kind} photos={photos}/></span>
+              <h3>{th[kind]}</h3><p>{th[`${kind}Text`]}</p>
+              <span className="badge">{th.soon}</span>
+            </div>
+          ))}
         </div>
-      )}
+      </section>
 
-      {/* ── Quick links ── */}
-      <div style={{ display: 'flex', gap: 8, marginTop: 40, flexWrap: 'wrap' }}>
-        {[
-          { label: `⚙ ${t.nav.config}`, path: '/config' },
-          { label: `📐 ${t.nav.profiles}`, path: '/profiles' },
-          { label: `🖼 ${t.nav.albums}`, path: '/albums' },
-        ].map(({ label, path }) => (
-          <button key={path} onClick={() => navigate(path)}
-            style={{ padding: '7px 14px', fontSize: 12,
-              background: 'var(--bg2)', border: '1px solid var(--border)',
-              color: 'var(--text3)', borderRadius: 6, cursor: 'pointer',
-              transition: 'color 0.1s, border-color 0.1s' }}
-            onMouseEnter={e => { e.target.style.color='var(--text)'; e.target.style.borderColor='var(--text3)' }}
-            onMouseLeave={e => { e.target.style.color='var(--text3)'; e.target.style.borderColor='var(--border)' }}>
-            {label}
-          </button>
-        ))}
-      </div>
-
+      <footer className="home-foot">
+        <span><i className={`conn-dot${status.connected ? ' ok' : status.connected === false ? ' err' : ''}`}/>{connection}</span>
+        <span>v{status.version}</span>
+        {status.update && <a href={status.update.url} target="_blank" rel="noreferrer">{t.app.updateTooltip(status.update.version)}</a>}
+      </footer>
     </div>
   )
 }

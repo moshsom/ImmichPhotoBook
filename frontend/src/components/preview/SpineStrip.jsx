@@ -10,19 +10,19 @@ export default function SpineStrip({ spine, albumName, albumYear, widthPx, heigh
   const allItems = [
     s.title_enabled !== false && albumName
       ? { pos: s.title_pos||'center', text: albumName, color: s.title_color||'#f0ede6',
-          sz: cap(s.title_size_pct, 2.5), font:'var(--font-display, Georgia, serif)', ls:'0.04em' }
+          sz: cap(s.title_size_pct, 2.5), font:'var(--print-sans)', ls:'0.04em' }
       : null,
     s.subtitle_enabled && albumName
       ? { pos: s.subtitle_pos||'center', text: '—', color: s.subtitle_color||'#b8b0a0',
-          sz: cap(s.subtitle_size_pct, 1.8), font:'var(--font-body, sans-serif)', ls:0 }
+          sz: cap(s.subtitle_size_pct, 1.8), font:'var(--print-sans)', ls:0 }
       : null,
     s.year_enabled !== false && albumYear
       ? { pos: s.year_pos||'center', text: albumYear, color: s.year_color||'#d4aa5a',
-          sz: cap(s.year_size_pct, 1.5), font:'var(--font-mono, monospace)', ls:0 }
+          sz: cap(s.year_size_pct, 1.5), font:'var(--print-mono)', ls:0 }
       : null,
     s.custom_text_enabled && s.custom_text
       ? { pos: s.custom_text_pos||'center', text: s.custom_text, color: s.custom_text_color||'#fff',
-          sz: cap(s.custom_text_size_pct, 1.8), font:'var(--font-body, sans-serif)', ls:0 }
+          sz: cap(s.custom_text_size_pct, 1.8), font:'var(--print-sans)', ls:0 }
       : null,
   ].filter(Boolean)
 

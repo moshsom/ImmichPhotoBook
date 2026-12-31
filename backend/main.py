@@ -651,16 +651,19 @@ async def generate_layout_new(req: GenerateRequest, _rl: None = Depends(rl_gener
     best_photo_id = _pool[0]["id"] if _pool else None
 
     # Date range from actual photo timestamps
-    _IT_MON = ['gen','feb','mar','apr','mag','giu','lug','ago','set','ott','nov','dic']
+    _english = cfg.get("lang") == "en"
+    _MONTHS = (['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'] if _english else
+               ['gen','feb','mar','apr','mag','giu','lug','ago','set','ott','nov','dic'])
     def _fmt_date(iso: str) -> str:
         try:
             d = iso[:10]; y,m,day = int(d[:4]),int(d[5:7]),int(d[8:10])
-            return f"{day} {_IT_MON[m-1]} {y}"
+            return f"{day} {_MONTHS[m-1]} {y}"
         except Exception:
             return iso[:10]
     _dates = sorted(a.get("localDateTime","") for a in assets if a.get("localDateTime"))
     if len(_dates) >= 2 and _dates[0][:10] != _dates[-1][:10]:
-        date_range = f"dal {_fmt_date(_dates[0])} al {_fmt_date(_dates[-1])}"
+        _span = "{} – {}" if _english else "dal {} al {}"
+        date_range = _span.format(_fmt_date(_dates[0]), _fmt_date(_dates[-1]))
     elif _dates:
         date_range = _fmt_date(_dates[0])
     else:
@@ -869,6 +872,8 @@ class ExportRequest(BaseModel):
     locations: list[dict] = []
     photo_transforms: dict = {}
     format: str = "pdf"           # "pdf" | "svg"
+    date_range: str = ""          # as shown on the cover in the editor
+    count_label: str = ""
     quality: str = "hires"        # "hires" | "preview"
     cover_override:   dict | None = None  # live cover config from frontend (overrides saved profile)
     profile_override: dict | None = None  # hot-editable fields from export modal (dpi, color, gsm…)
@@ -1067,6 +1072,8 @@ async def export_book(req: ExportRequest, _rl: None = Depends(rl_export)):
             "albumName":   album.get("albumName", ""),
             "description": album.get("description", ""),
             "assets":      album.get("assets", []),
+            "dateRange":   req.date_range,
+            "countLabel":  req.count_label,
         }
         album_slug = (album.get("albumName") or "fotolibro").replace(" ", "_")
 
@@ -1282,6 +1289,9 @@ async def list_projects():
                 "saved_at": data.get("saved_at", ""),
                 "page_count": len(data.get("pages", [])),
                 "profile_name": data.get("profile", {}).get("name", ""),
+                "cover_asset_id": next((slot["item"].get("asset_id")
+                    for page in data.get("pages", []) for slot in page.get("items") or []
+                    if (slot.get("item") or {}).get("type") == "photo"), None),
             })
         except Exception:
             pass
@@ -1392,7 +1402,8 @@ async def list_calendars():
     for path in sorted(CALENDARS_DIR.glob("*.json"), key=lambda p: -p.stat().st_mtime):
         try:
             draft = CalendarDraft.model_validate_json(path.read_text())
-            result.append({"id": path.stem, "name": draft.name, "year": draft.year})
+            result.append({"id": path.stem, "name": draft.name, "year": draft.year,
+                           "cover_asset_id": next((p for p in draft.photos if p), None)})
         except (ValueError, OSError):
             continue
     return result

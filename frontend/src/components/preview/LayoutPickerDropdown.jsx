@@ -32,7 +32,7 @@ export default function LayoutPickerDropdown({ allPageTypes, currentId, profile,
   )
 
   return (
-    <div ref={ref} style={{ position:'relative', flex:1, minWidth:0 }}>
+    <div ref={ref} style={{ position:'relative', flex:'0 1 auto', minWidth:104 }}>
       <button
         onClick={() => setOpen(o => !o)}
         style={{ width:'100%', display:'flex', alignItems:'center', gap:6,
@@ -43,7 +43,7 @@ export default function LayoutPickerDropdown({ allPageTypes, currentId, profile,
         <span style={{ flex:1, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>
           {current?.label || '—'}
         </span>
-        <span style={{ color:'var(--text3)', fontSize:9 }}>{open ? '▲' : '▼'}</span>
+        <span style={{ color:'var(--text3)', fontSize:11 }}>{open ? '▲' : '▼'}</span>
       </button>
 
       {open && (
@@ -68,11 +68,11 @@ export default function LayoutPickerDropdown({ allPageTypes, currentId, profile,
                 display:'flex', alignItems:'center', gap:8, padding:'7px 10px',
                 cursor:'pointer', transition:'background 0.1s',
                 background: pt.id === (hoveredId || currentId) ? 'var(--bg3)' : 'transparent',
-                borderLeft: pt.id === currentId ? '3px solid var(--gold)' : '3px solid transparent',
+                borderLeft: pt.id === currentId ? '3px solid var(--accent)' : '3px solid transparent',
               }}>
               <SlotPreview pt={pt}/>
               <span style={{ fontSize:12, color:'var(--text)', flex:1 }}>{pt.label}</span>
-              {pt.id === currentId && <span style={{ fontSize:9, color:'var(--gold)' }}>✓</span>}
+              {pt.id === currentId && <span style={{ fontSize:11, color:'var(--accent)' }}>✓</span>}
             </div>
           ))}
         </div>

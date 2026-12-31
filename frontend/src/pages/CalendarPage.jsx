@@ -1,5 +1,6 @@
 import {useEffect,useMemo,useRef,useState} from 'react'
 import axios from 'axios'
+import {useSearchParams} from 'react-router-dom'
 import {useLang} from '../i18n.jsx'
 import {CALENDAR_SIZES,CALENDAR_THEMES,newCalendar,monthGrid,eventKey,fillCalendar} from '../utils/calendarStudio'
 import './CalendarPage.css'
@@ -26,10 +27,12 @@ export default function CalendarPage(){
   const [limit,setLimit]=useState(80)
   const [eventDay,setEventDay]=useState('')
   const request=useRef(0)
+  const [params]=useSearchParams()
   const refreshProjects=()=>axios.get('/api/calendars').then(r=>setProjects(r.data))
   useEffect(()=>{
     axios.get('/api/albums').then(r=>setAlbums(r.data)).catch(()=>setError(c.albumsError))
     refreshProjects().catch(()=>setError(c.projectsError))
+    if(params.get('project'))openProject(params.get('project'))
   },[])
   useEffect(()=>{
     const id=++request.current
@@ -66,7 +69,7 @@ export default function CalendarPage(){
     if(dirty&&!window.confirm(c.unsaved))return
     setBusy(true);setError('');setStatus('')
     try{
-      if(id){const r=await axios.get('/api/calendars/'+id);setDraft(r.data)}
+      if(id){const r=await axios.get('/api/calendars/'+encodeURIComponent(id));setDraft(r.data)}
       else setDraft(newCalendar(undefined,lang))
       setProjectId(id);setDirty(false);setMonth(0);setEventDay('')
     }catch{setError(c.projectsError)}finally{setBusy(false)}

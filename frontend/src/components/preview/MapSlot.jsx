@@ -61,7 +61,7 @@ export default function MapSlot({ item, slotW, slotH, transform, isEditMode, onE
               style={{background:'var(--bg3)',border:'1px solid var(--border)',color:'var(--text)',
                 width:24,height:24,borderRadius:4,cursor:'pointer',fontSize:15,lineHeight:1,
                 display:'flex',alignItems:'center',justifyContent:'center'}}>−</button>
-            <span style={{fontSize:10,fontFamily:'var(--font-mono)',color:'#ddd',minWidth:34,textAlign:'center'}}>
+            <span style={{fontSize:11,fontFamily:'var(--font-body)',color:'#ddd',minWidth:34,textAlign:'center'}}>
               {Math.round((transform?.zoom||1)*100)}%</span>
             <button onMouseDown={e=>e.stopPropagation()} onClick={()=>adjustZoom(0.15)}
               style={{background:'var(--bg3)',border:'1px solid var(--border)',color:'var(--text)',
@@ -72,10 +72,10 @@ export default function MapSlot({ item, slotW, slotH, transform, isEditMode, onE
             <button onMouseDown={e=>e.stopPropagation()}
               onClick={()=>onResetTransform?.({x:50,y:50,zoom:1})}
               style={{background:'rgba(0,0,0,0.72)',border:'1px solid rgba(255,255,255,0.18)',
-                color:'#ccc',fontSize:10,padding:'3px 8px',borderRadius:4,cursor:'pointer'}}>↺</button>
+                color:'#ccc',fontSize:11,padding:'3px 8px',borderRadius:4,cursor:'pointer'}}>↺</button>
             <button onMouseDown={e=>e.stopPropagation()} onClick={onExitEdit}
-              style={{background:'var(--gold)',border:'none',color:'#0a0a0c',
-                fontSize:10,padding:'3px 8px',borderRadius:4,cursor:'pointer',fontWeight:700}}>✓</button>
+              style={{background:'var(--accent)',border:'none',color:'var(--on-accent)',
+                fontSize:11,padding:'3px 8px',borderRadius:4,cursor:'pointer',fontWeight:700}}>✓</button>
           </div>
         </div>
       )}

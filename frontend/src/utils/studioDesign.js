@@ -1,4 +1,5 @@
 import { suggestEditorialLayouts, applyEditorialLayout } from './editorialLayouts.js'
+import { migrateCoverConfig } from '../components/CoverConfig.js'
 
 export const STUDIO_THEMES = [
   {name:'Editorial',paper:'#f7f4ed',ink:'#34312d',font:'serif',align:'left',italic:false,preferred_layout:'gallery'},
@@ -81,4 +82,31 @@ export function proposeDesign(layout,context,plan,{restyleCaptions=true,changeLa
     return {...edited,_studio_theme:theme}
   })
   return {layout:{...layout,pages},theme,affected,layoutChanges,captionChanges}
+}
+
+const recolor=(style,theme)=>style&&{...style,bg:theme.paper,
+  elements:(style.elements||[]).map(el=>({...el,...(el.color?{color:theme.ink}:{}),...(el.type==='title'?{font:theme.font}:{})})),
+  lines:(style.lines||[]).map(line=>({...line,color:theme.ink}))}
+
+/** Give a freshly generated book one coherent look: pages, captions, cover, spine and
+ *  section pages. The generated photo arrangement is left alone. */
+export function applyBookStyle(layout,themeInput){
+  const theme=normalizeTheme(themeInput)
+  if(!theme)return layout
+  const context=layout.pages.map((_,page_id)=>({page_id,candidates:[]}))
+  const {layout:styled}=proposeDesign(layout,context,{theme},{changeLayouts:false})
+  const pages=styled.pages.map(page=>({...page,_studio_theme:theme,
+    ...(page._divider_style?{_divider_style:recolor(page._divider_style,theme)}:{})}))
+  const cover=migrateCoverConfig(layout.profile?.cover,layout.profile?.cover_style)
+  for(const side of ['front','inside_front','inside_back','back'])cover[side]=recolor(cover[side],theme)
+  cover.spine={...cover.spine,bg:theme.paper,title_color:theme.ink,subtitle_color:theme.ink,year_color:theme.ink,custom_text_color:theme.ink}
+  return {...styled,pages,profile:{...layout.profile,cover}}
+}
+
+/** Pages rebuilt by the server arrive unstyled. Give them the look of the pages they replace. */
+export function keepBookStyle(pages,previous){
+  const theme=normalizeTheme(previous.find(page=>page._studio_theme)?._studio_theme)
+  if(!theme)return pages
+  const context=pages.map((_,page_id)=>({page_id,candidates:[]}))
+  return proposeDesign({pages},context,{theme},{changeLayouts:false}).layout.pages.map(page=>({...page,_studio_theme:page._studio_theme||theme}))
 }

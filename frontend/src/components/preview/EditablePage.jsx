@@ -242,10 +242,10 @@ export default function EditablePage({ page, pageIdx, profile, allPageTypes,
     return (
       <div ref={containerRef} style={{width:'100%',display:'flex',flexDirection:'column',alignItems:'center'}}>
         <div style={{width:W,height:H,background:cs.bg||'#0a0a0e',
-          boxShadow:'0 16px 64px rgba(0,0,0,0.55)',borderRadius:2,overflow:'hidden',
+          boxShadow:'var(--shadow-page)',borderRadius:2,overflow:'hidden',
           display:'flex',alignItems:'center',justifyContent:'center',flexDirection:'column',gap:14}}>
           <div style={{width:'60%',height:1,background:(cs.accent_color||'#d4aa5a')+'99'}}/>
-          <p style={{fontFamily:'var(--font-display)',fontWeight:300,
+          <p style={{fontFamily:'var(--font-body)',fontWeight:600,
             fontSize:Math.round(24*scale*2),color:cs.text_color||'#f0ede6',textAlign:'center',padding:'0 16px'}}>
             {tp.sectionCover(page._album_info?.albumName)}
           </p>
@@ -263,10 +263,10 @@ export default function EditablePage({ page, pageIdx, profile, allPageTypes,
   if (page?._album_separator) {
     return (
       <div ref={containerRef} style={{width:'100%',display:'flex',flexDirection:'column',alignItems:'center'}}>
-        <div style={{width:W,height:H,background:'#e8e4dc',
-          boxShadow:'0 16px 64px rgba(0,0,0,0.55)',borderRadius:2,
+        <div style={{width:W,height:H,background:pagePaper(page,'#e8e4dc'),
+          boxShadow:'var(--shadow-page)',borderRadius:2,
           display:'flex',alignItems:'center',justifyContent:'center'}}>
-          <p style={{fontSize:11,color:'#aaa',fontFamily:'var(--font-mono)'}}>{tp.blankPage}</p>
+          <p style={{fontSize:11,color:'#aaa',fontFamily:'var(--font-body)'}}>{tp.blankPage}</p>
         </div>
       </div>
     )
@@ -290,12 +290,12 @@ export default function EditablePage({ page, pageIdx, profile, allPageTypes,
                 fontSize:11,padding:'3px 6px',
                 background:'var(--bg3)',border:'1px solid var(--border)',
                 color:'var(--text)',borderRadius:5,minHeight:slotPreviewH}}>—</div>
-              <button className="btn btn-sm" style={{fontSize:10,flexShrink:0,padding:'3px 8px'}}>+ Slot</button>
+              <button className="btn btn-sm" style={{fontSize:11,flexShrink:0,padding:'3px 8px'}}>+ Slot</button>
             </div>
           )
         })()}
         <div style={{position:'relative',flexShrink:0,cursor:'pointer'}} onClick={()=>setDividerEditOpen(true)}>
-          <div style={{width:W,height:H,borderRadius:2,boxShadow:'0 16px 64px rgba(0,0,0,0.55)',overflow:'hidden'}}>
+          <div style={{width:W,height:H,borderRadius:2,boxShadow:'var(--shadow-page)',overflow:'hidden'}}>
             <DividerCanvas
               style={ds}
               albumInfo={page._album_info}
@@ -325,30 +325,25 @@ export default function EditablePage({ page, pageIdx, profile, allPageTypes,
   return (
     <>
     <div ref={containerRef} style={{width:'100%',display:'flex',flexDirection:'column',alignItems:'center'}}>
-      {/* Page type switcher — custom picker with hover mini-preview */}
-      {!frameMode&&allPageTypes.length>0&&(
-        <div style={{display:'flex',gap:6,alignItems:'center',marginBottom:8,flexShrink:0}}>
-          <span className="text-xs text-muted" style={{flexShrink:0}}>Layout:</span>
+      <div className="page-tools">
+        {!frameMode&&allPageTypes.length>0&&(<>
           <LayoutPickerDropdown
             allPageTypes={allPageTypes}
             currentId={page.page_type_id||''}
             profile={profile}
             onChange={changePageType}/>
-          <button className="btn btn-sm" style={{fontSize:10,flexShrink:0,padding:'3px 8px'}}
+          <button className="btn btn-sm" style={{fontSize:11,flexShrink:0,padding:'3px 8px'}}
             title={tp.addSlot} onClick={addSlot}>+ Slot</button>
           {page.page_type_id==='custom' && onSaveCustomLayout && (
-            <button className="btn btn-sm btn-primary" style={{fontSize:10,flexShrink:0,padding:'3px 8px'}}
+            <button className="btn btn-sm btn-primary" style={{fontSize:11,flexShrink:0,padding:'3px 8px'}}
               title={tp.saveCustomLayoutTitle}
               onClick={()=>onSaveCustomLayout(page.items.map(i=>i.slot))}>
               {tp.saveBtn}
             </button>
           )}
-        </div>
-      )}
-
-      {!frameMode&&<EditorialLayoutPicker key={pageIdx} page={page} pageIdx={pageIdx} profile={profile}
-        photoAspects={photoAspects} photoTransforms={photoTransforms} onUpdatePage={onUpdatePage}/>}
-      <div style={{display:'flex',gap:5,alignItems:'center',flexWrap:'wrap',justifyContent:'center',marginBottom:8}}>
+        </>)}
+        {!frameMode&&<EditorialLayoutPicker key={pageIdx} page={page} pageIdx={pageIdx} profile={profile}
+          photoAspects={photoAspects} photoTransforms={photoTransforms} onUpdatePage={onUpdatePage}/>}
         <button className={'btn btn-sm '+(frameMode?'btn-primary':'')} aria-pressed={frameMode} onClick={()=>{
           setFrameMode(v=>!v);setFrameDraft(null);setEditCaptionIdx(null);setEditPhotoSlot(null);setEditMapSlot(null)
         }}>{frameMode?t.freeform.done:t.freeform.title}</button>
@@ -368,8 +363,8 @@ export default function EditablePage({ page, pageIdx, profile, allPageTypes,
       <div style={{width:W,height:H,
         background: pagePaper(page),
         position:'relative',
-        boxShadow:'0 16px 64px rgba(0,0,0,0.55)',borderRadius:2,overflow:'hidden',
-        outline: isActive ? '3px solid #4ac585' : 'none', outlineOffset:'3px',
+        boxShadow:'var(--shadow-page)',borderRadius:2,overflow:'hidden',
+        outline: isActive ? '2px solid var(--accent)' : 'none', outlineOffset:'3px',
         userSelect:'none',WebkitUserSelect:'none'}}>
         {/* Margin overlay — shows actual margin lines per page */}
         {(()=>{
@@ -390,7 +385,7 @@ export default function EditablePage({ page, pageIdx, profile, allPageTypes,
                 <rect
                   x={(pageIdx+2)%2===0 ? W-mrPx-1 : mlPx-2}
                   y={0} width={3} height={H}
-                  fill="rgba(212,170,90,0.18)"
+                  fill="rgba(21,93,69,0.18)"
                 />
               )}
               {/* Bleed indicators (corner marks) */}
@@ -406,15 +401,6 @@ export default function EditablePage({ page, pageIdx, profile, allPageTypes,
                   <line x1={W-bleedPx} y1={H} x2={W-bleedPx} y2={H-bleedPx*0.6}/>
                 </g>
               )}
-              {/* Margin labels on hover area */}
-              <text x={mlPx/2} y={mtPx+14} textAnchor="middle" fontSize={7} fill="rgba(100,140,200,0.6)" fontFamily="monospace">
-                {profile?.duplex && (pageIdx+2)%2!==0 ? `Int ${profile?.margin_right||profile?.margin_mm||5}mm` : `Ext ${profile?.margin_left||profile?.margin_mm||5}mm`}
-              </text>
-              <text x={W-mrPx/2} y={mtPx+14} textAnchor="middle" fontSize={7} fill="rgba(100,140,200,0.6)" fontFamily="monospace">
-                {profile?.duplex && (pageIdx+2)%2!==0 ? `Ext ${profile?.margin_left||profile?.margin_mm||5}mm` : `Int ${profile?.margin_right||profile?.margin_mm||5}mm`}
-              </text>
-              <text x={W/2} y={mtPx-3} textAnchor="middle" fontSize={7} fill="rgba(100,140,200,0.6)" fontFamily="monospace">↑ {profile?.margin_top||profile?.margin_mm||5}mm</text>
-              <text x={W/2} y={H-mbPx+9} textAnchor="middle" fontSize={7} fill="rgba(100,140,200,0.6)" fontFamily="monospace">↓ {profile?.margin_bottom||profile?.margin_mm||5}mm</text>
             </svg>
           )
         })()}
@@ -433,7 +419,7 @@ export default function EditablePage({ page, pageIdx, profile, allPageTypes,
           const isDragTgt=dragOverIdx===slotIdx
           const isCaptionEdit=editCaptionIdx===slotIdx
           const canDrag=!frameMode&&!!item&&!isPhotoEdit&&!isMapEdit&&!isCaptionEdit
-          const outlineColor=isPhotoEdit||isMapEdit?'#6a8fd8':mismatch?'#e05050':isDragTgt?'var(--gold)':'transparent'
+          const outlineColor=isPhotoEdit||isMapEdit?'#6a8fd8':mismatch?'var(--danger)':isDragTgt?'var(--accent)':'transparent'
           const outlineStyle=isDragTgt?'2px dashed':'3px solid'
 
           return (
@@ -474,16 +460,16 @@ export default function EditablePage({ page, pageIdx, profile, allPageTypes,
                       cursor:'pointer',userSelect:'none'}}
                     onClick={e=>{ e.stopPropagation(); onOpenPicker(pageIdx,slotIdx) }}>
                     <span style={{fontSize:Math.max(10,Math.min(22,r.w*0.18)),color:'#999',
-                      fontFamily:'var(--font-mono)',lineHeight:1,pointerEvents:'none'}}>＋</span>
+                      fontFamily:'var(--font-body)',lineHeight:1,pointerEvents:'none'}}>＋</span>
                   </div>
-                  <button className="slot-menu-btn" title="Azioni" onClick={e=>{
+                  <button className="slot-menu-btn" title={tp.slotActions} aria-label={tp.slotActions} onClick={e=>{
                     e.stopPropagation()
                     const canRemove=page.items.length>1
                     openSlotMenu(e, tp.slotMenuEmpty, [
-                      {icon:'📷', label:tp.choosePhoto, action:()=>{ onOpenPicker(pageIdx,slotIdx); setSlotMenu(null) }, color:'#d4aa5a'},
-                      {icon:'💬', label:tp.addCaptionBtn, action:()=>{ onAddCaption(pageIdx,slotIdx); setSlotMenu(null) }, color:'#4a9edd'},
-                      {icon:'🗺',  label:tp.slotAddMap,  action:()=>{ onAddMap?.(pageIdx,slotIdx); setSlotMenu(null) }, color:'#5dbd7a'},
-                      ...(canRemove?[{icon:'✕', label:tp.removeSlot, action:()=>{ removeSlot(slotIdx); setSlotMenu(null) }, danger:true}]:[]),
+                      {label:tp.choosePhoto, action:()=>{ onOpenPicker(pageIdx,slotIdx); setSlotMenu(null) }},
+                      {label:tp.addCaptionBtn, action:()=>{ onAddCaption(pageIdx,slotIdx); setSlotMenu(null) }},
+                      {label:tp.slotAddMap,  action:()=>{ onAddMap?.(pageIdx,slotIdx); setSlotMenu(null) }},
+                      ...(canRemove?[{label:tp.removeSlot, action:()=>{ removeSlot(slotIdx); setSlotMenu(null) }, danger:true}]:[]),
                     ])
                   }}>⋮</button>
                 </>
@@ -522,9 +508,9 @@ export default function EditablePage({ page, pageIdx, profile, allPageTypes,
                   <div style={{ position:'absolute', bottom:3, left:3, display:'flex', gap:2,
                     pointerEvents:'auto', zIndex:4 }}>
                     {isFav  && <span title={tp.favoriteTitle} style={{ fontSize:sz,
-                      lineHeight:1, filter:'drop-shadow(0 1px 2px rgba(0,0,0,0.8))', cursor:'default' }}>⭐</span>}
+                      lineHeight:1, color:'#fff', filter:'drop-shadow(0 1px 2px rgba(0,0,0,0.8))', cursor:'default' }}>★</span>}
                     {hasDesc && <span title={tp.captionBadgeTitle} style={{ fontSize:sz,
-                      lineHeight:1, filter:'drop-shadow(0 1px 2px rgba(0,0,0,0.8))', cursor:'default' }}>💬</span>}
+                      lineHeight:1, color:'#fff', filter:'drop-shadow(0 1px 2px rgba(0,0,0,0.8))', cursor:'default' }}>❝</span>}
                   </div>
                 )
               })()}
@@ -564,17 +550,17 @@ export default function EditablePage({ page, pageIdx, profile, allPageTypes,
 
               {/* ⋮ button — opens floating action menu for photo slot */}
               {item?.type==='photo'&&!isPhotoEdit&&(
-                <button className="slot-menu-btn" title="Azioni" onClick={e=>{
+                <button className="slot-menu-btn" title={tp.slotActions} aria-label={tp.slotActions} onClick={e=>{
                   e.stopPropagation()
                   const hasBadgeData=!!(item._badge_date||item._badge_location)
                   openSlotMenu(e, tp.slotMenuPhoto, [
-                    {icon:'🖐', label: mismatch ? tp.repositionMismatch : tp.reposition, action:()=>{ setEditPhotoSlot(slotIdx); setSlotMenu(null) }, color: mismatch?'#e05050':undefined},
-                    ...(hasBadgeData?[{icon:'🏷', label:tp.addBadge, action:()=>{ addBadge(slotIdx); setSlotMenu(null) }}]:[]),
-                    {icon:'🗺', label:tp.slotInsertMap, action:()=>{ onAddMap?.(pageIdx,slotIdx); setSlotMenu(null) }},
-                    {icon:'🔄', label:tp.changePhoto, action:()=>{ onOpenPicker(pageIdx,slotIdx); setSlotMenu(null) }},
-                    {icon:'💬', label:tp.addCaption, action:()=>{ onAddCaption(pageIdx,slotIdx); setSlotMenu(null) }},
-                    {icon:'🗑️', label:tp.removePhoto, action:()=>{ removeItem(slotIdx); setSlotMenu(null) }, danger:true},
-                    {icon:'⛔', label:tp.removePermFromAlbum, action:()=>{ const aid=item.asset_id; onRemovePermanently?.(aid,slotIdx); setSlotMenu(null) }, danger:true},
+                    {label: mismatch ? tp.repositionMismatch : tp.reposition, action:()=>{ setEditPhotoSlot(slotIdx); setSlotMenu(null) }, color: mismatch?'var(--danger)':undefined},
+                    ...(hasBadgeData?[{label:tp.addBadge, action:()=>{ addBadge(slotIdx); setSlotMenu(null) }}]:[]),
+                    {label:tp.slotInsertMap, action:()=>{ onAddMap?.(pageIdx,slotIdx); setSlotMenu(null) }},
+                    {label:tp.changePhoto, action:()=>{ onOpenPicker(pageIdx,slotIdx); setSlotMenu(null) }},
+                    {label:tp.addCaption, action:()=>{ onAddCaption(pageIdx,slotIdx); setSlotMenu(null) }},
+                    {label:tp.removePhoto, action:()=>{ removeItem(slotIdx); setSlotMenu(null) }, danger:true},
+                    {label:tp.removePermFromAlbum, action:()=>{ const aid=item.asset_id; onRemovePermanently?.(aid,slotIdx); setSlotMenu(null) }, danger:true},
                   ])
                 }}>⋮</button>
               )}
@@ -594,12 +580,12 @@ export default function EditablePage({ page, pageIdx, profile, allPageTypes,
               )}
               {/* ⋮ button — opens floating action menu for map slot */}
               {item?.type==='map'&&!isMapEdit&&(
-                <button className="slot-menu-btn" title="Azioni" onClick={e=>{
+                <button className="slot-menu-btn" title={tp.slotActions} aria-label={tp.slotActions} onClick={e=>{
                   e.stopPropagation()
                   openSlotMenu(e, tp.slotMenuMap, [
-                    {icon:'🖐', label:tp.mapReposition, action:()=>{ setEditMapSlot(slotIdx); setSlotMenu(null) }},
-                    {icon:'🔄', label:tp.mapRegenerate, action:()=>{ onAddMap?.(pageIdx,slotIdx); setSlotMenu(null) }},
-                    {icon:'🗑️', label:tp.mapRemove, action:()=>{ removeItem(slotIdx); setSlotMenu(null) }, danger:true},
+                    {label:tp.mapReposition, action:()=>{ setEditMapSlot(slotIdx); setSlotMenu(null) }},
+                    {label:tp.mapRegenerate, action:()=>{ onAddMap?.(pageIdx,slotIdx); setSlotMenu(null) }},
+                    {label:tp.mapRemove, action:()=>{ removeItem(slotIdx); setSlotMenu(null) }, danger:true},
                   ])
                 }}>⋮</button>
               )}
@@ -646,14 +632,14 @@ export default function EditablePage({ page, pageIdx, profile, allPageTypes,
                 // ── Toolbar helpers ──────────────────────────────────
                 const TB = (active, extra={}) => ({
                   width:22, height:22, flexShrink:0, padding:0,
-                  border:`1px solid ${active?'rgba(212,170,90,0.55)':'rgba(255,255,255,0.12)'}`,
+                  border:`1px solid ${active?'rgba(21,93,69,0.55)':'var(--border)'}`,
                   borderRadius:4, cursor:'pointer',
-                  background: active?'rgba(212,170,90,0.22)':'rgba(255,255,255,0.07)',
-                  color: active?'#f0c040':'#ccc', fontSize:11,
+                  background: active?'rgba(21,93,69,0.22)':'var(--bg3)',
+                  color: active?'var(--accent)':'var(--text)', fontSize:11,
                   display:'flex', alignItems:'center', justifyContent:'center',
                   ...extra,
                 })
-                const SEP = { width:1, height:16, background:'rgba(255,255,255,0.1)', flexShrink:0, margin:'0 2px' }
+                const SEP = { width:1, height:16, background:'var(--border)', flexShrink:0, margin:'0 2px' }
                 const TEXT_PRESETS = ['#ffffff','#f0ede6','#e8e4d0','#d4aa5a','#a8cfe8','#c8a0e8','#a8e0b0','#111116']
                 const BG_PRESETS   = ['#111116','#13141a','#1a1a2e','#0a0a0e','transparent','#f0ece4','#2a1a0e','#1a2a1a']
                 const FONTS = [
@@ -673,9 +659,9 @@ export default function EditablePage({ page, pageIdx, profile, allPageTypes,
                       <div style={{
                         position:'fixed', bottom:20, left:'50%', transform:'translateX(-50%)',
                         width:'min(calc(100vw - 24px), 720px)',
-                        background:'rgba(10,10,18,0.96)', backdropFilter:'blur(18px)',
-                        borderRadius:14, border:'1px solid rgba(255,255,255,0.1)',
-                        boxShadow:'0 8px 48px rgba(0,0,0,0.75), 0 0 0 1px rgba(255,255,255,0.04)',
+                        background:'var(--bg2)', backdropFilter:'blur(18px)',
+                        borderRadius:14, border:'1px solid var(--border)',
+                        boxShadow:'var(--shadow-lg)',
                         zIndex:9999, overflow:'hidden',
                         userSelect:'none', WebkitUserSelect:'none',
                       }}>
@@ -683,15 +669,15 @@ export default function EditablePage({ page, pageIdx, profile, allPageTypes,
                         <div onMouseDown={e=>e.preventDefault()} style={{
                           display:'flex', gap:3, padding:'7px 10px', alignItems:'center', flexWrap:'wrap',
                         }}>
-                          <span style={{fontSize:8,color:'rgba(255,255,255,0.28)',fontFamily:'var(--font-mono)',
-                            letterSpacing:'0.08em',flexShrink:0,marginRight:1}}>DIDASCALIA</span>
+                          <span style={{fontSize:11,color:'var(--text3)',fontFamily:'var(--font-body)',
+                            letterSpacing:'0.08em',flexShrink:0,marginRight:1}}>{tp.slotMenuCaption}</span>
                           <div style={SEP}/>
 
                           {/* Font family */}
                           <select value={font} onMouseDown={e=>e.stopPropagation()} onChange={e=>setCs('font',e.target.value)}
-                            style={{height:26,fontSize:11,background:'rgba(255,255,255,0.07)',
-                              border:'1px solid rgba(255,255,255,0.12)',borderRadius:6,
-                              color:'#ddd',padding:'0 4px',flexShrink:0,maxWidth:94,cursor:'pointer'}}>
+                            style={{height:26,fontSize:11,background:'var(--bg3)',
+                              border:'1px solid var(--border)',borderRadius:6,
+                              color:'var(--text)',padding:'0 4px',flexShrink:0,maxWidth:94,cursor:'pointer'}}>
                             {FONTS.map(([v,l])=><option key={v} value={v}>{l}</option>)}
                           </select>
 
@@ -701,9 +687,9 @@ export default function EditablePage({ page, pageIdx, profile, allPageTypes,
                               style={TB(false,{width:24,height:26,borderRadius:5})}>−</button>
                             <input type="number" min={6} max={120} value={size}
                               onMouseDown={e=>e.stopPropagation()} onChange={e=>setCs('size',+e.target.value)}
-                              style={{width:34,height:26,background:'rgba(255,255,255,0.07)',
-                                border:'1px solid rgba(255,255,255,0.12)',borderRadius:5,
-                                color:'#ddd',fontSize:11,textAlign:'center',padding:0}}/>
+                              style={{width:34,height:26,background:'var(--bg3)',
+                                border:'1px solid var(--border)',borderRadius:5,
+                                color:'var(--text)',fontSize:11,textAlign:'center',padding:0}}/>
                             <button onMouseDown={e=>{e.preventDefault();setCs('size',Math.min(120,size+1))}}
                               style={TB(false,{width:24,height:26,borderRadius:5})}>+</button>
                           </div>
@@ -729,42 +715,42 @@ export default function EditablePage({ page, pageIdx, profile, allPageTypes,
                           <div style={SEP}/>
 
                           {/* Text color swatches + picker */}
-                          <span style={{fontSize:9,color:'rgba(255,255,255,0.35)',flexShrink:0}}>T</span>
+                          <span style={{fontSize:11,color:'var(--text3)',flexShrink:0}}>T</span>
                           {TEXT_PRESETS.map(c=>(
                             <button key={c} onMouseDown={e=>{e.preventDefault();setCs('color',c)}} title={c}
                               style={{width:18,height:18,flexShrink:0,borderRadius:4,background:c,cursor:'pointer',padding:0,
-                                border:color===c?'2px solid #f0c040':'1px solid rgba(255,255,255,0.18)'}}/>
+                                border:color===c?'2px solid var(--accent)':'1px solid var(--border-strong)'}}/>
                           ))}
                           <input type="color" value={color} onMouseDown={e=>e.stopPropagation()}
                             onChange={e=>setCs('color',e.target.value)}
                             style={{width:22,height:22,flexShrink:0,padding:1,
-                              border:'1px solid rgba(255,255,255,0.12)',borderRadius:5,cursor:'pointer',background:'transparent'}}/>
+                              border:'1px solid var(--border)',borderRadius:5,cursor:'pointer',background:'transparent'}}/>
 
                           <div style={SEP}/>
 
                           {/* Ω Simboli */}
                           <button onMouseDown={e=>{e.preventDefault();setShowSymbols(p=>!p);setCaptionToolbarMore(false)}}
-                            style={TB(showSymbols,{width:28,height:26,borderRadius:5,fontSize:14})} title="Inserisci simbolo">Ω</button>
+                            style={TB(showSymbols,{width:28,height:26,borderRadius:5,fontSize:14})} title={tp.insertSymbol}>Ω</button>
 
                           {/* ⋯ More */}
                           <button onMouseDown={e=>{e.preventDefault();setCaptionToolbarMore(p=>!p);setShowSymbols(false)}}
-                            style={TB(captionToolbarMore,{width:28,height:26,borderRadius:5,fontSize:16})} title="Più opzioni">⋯</button>
+                            style={TB(captionToolbarMore,{width:28,height:26,borderRadius:5,fontSize:16})} title={tp.moreOptions}>⋯</button>
 
                           {/* Push right */}
                           <div style={{marginLeft:'auto',display:'flex',gap:5,flexShrink:0,alignItems:'center'}}>
                             {/* Immich sync toggle */}
                             <button
                               onMouseDown={e=>{e.preventDefault();if(item.for_asset_id) setSyncToImmich(p=>!p)}}
-                              title={item.for_asset_id ? (syncToImmich?'Sincronizzazione Immich attiva':'Sincronizzazione Immich disattivata') : 'Nessuna foto abbinata'}
-                              style={TB(syncToImmich&&!!item.for_asset_id,{padding:'0 8px',width:'auto',height:26,fontSize:9,
+                              title={item.for_asset_id ? (syncToImmich?tp.immichSyncOn:tp.immichSyncOff) : tp.immichSyncNone}
+                              style={TB(syncToImmich&&!!item.for_asset_id,{padding:'0 8px',width:'auto',height:26,fontSize:11,
                                 whiteSpace:'nowrap',borderRadius:5,
                                 opacity:item.for_asset_id?1:0.35,cursor:item.for_asset_id?'pointer':'default'})}>
                               {syncToImmich&&item.for_asset_id?'↑ Immich':'○ Immich'}
                             </button>
                             <button onMouseDown={e=>{e.preventDefault();if(syncToImmich) syncCaptionToImmich(slotIdx);setEditCaptionIdx(null)}}
-                              style={{...TB(false),width:30,height:30,background:'rgba(212,170,90,0.2)',
-                                color:'#f0c040',border:'1px solid rgba(212,170,90,0.4)',
-                                fontSize:16,borderRadius:8}} title="Fine (Esc)">✓</button>
+                              style={{...TB(false),width:30,height:30,background:'rgba(21,93,69,0.2)',
+                                color:'var(--accent)',border:'1px solid rgba(21,93,69,0.4)',
+                                fontSize:16,borderRadius:8}} title={tp.doneEsc}>✓</button>
                           </div>
                         </div>
 
@@ -772,16 +758,16 @@ export default function EditablePage({ page, pageIdx, profile, allPageTypes,
                         {showSymbols&&(
                           <div onMouseDown={e=>e.preventDefault()} style={{
                             display:'flex', gap:2, padding:'6px 10px', alignItems:'center', flexWrap:'wrap',
-                            background:'rgba(4,4,10,0.65)',
-                            borderTop:'1px solid rgba(255,255,255,0.07)',
+                            background:'var(--bg3)',
+                            borderTop:'1px solid var(--bg3)',
                           }}>
                             {['©','®','™','—','–','•','…','°','×','÷','±','√','≈','≠','≤','≥',
                               '←','→','↑','↓','↔','↕','«','»','„','"','"','\'','\'','‰','€','£','¥','¢',
                               '½','¼','¾','¹','²','³','α','β','γ','δ','∞','♥','★','☆','✓','✗'].map(sym=>(
                               <button key={sym} onMouseDown={e=>{e.preventDefault();insertSymbol(sym)}}
                                 style={{width:26,height:26,flexShrink:0,borderRadius:4,cursor:'pointer',padding:0,
-                                  background:'rgba(255,255,255,0.07)',border:'1px solid rgba(255,255,255,0.12)',
-                                  color:'#ddd',fontSize:13,display:'flex',alignItems:'center',justifyContent:'center'}}>
+                                  background:'var(--bg3)',border:'1px solid var(--border)',
+                                  color:'var(--text)',fontSize:13,display:'flex',alignItems:'center',justifyContent:'center'}}>
                                 {sym}
                               </button>
                             ))}
@@ -792,11 +778,11 @@ export default function EditablePage({ page, pageIdx, profile, allPageTypes,
                         {captionToolbarMore&&(
                           <div onMouseDown={e=>e.preventDefault()} style={{
                             display:'flex', gap:3, padding:'6px 10px', alignItems:'center', flexWrap:'wrap',
-                            background:'rgba(4,4,10,0.65)',
-                            borderTop:'1px solid rgba(255,255,255,0.07)',
+                            background:'var(--bg3)',
+                            borderTop:'1px solid var(--bg3)',
                           }}>
                             {/* Vertical align */}
-                            <span style={{fontSize:9,color:'rgba(255,255,255,0.35)',flexShrink:0}}>V-align</span>
+                            <span style={{fontSize:11,color:'var(--text3)',flexShrink:0}}>V-align</span>
                             {[['↑','flex-start'],['↕','center'],['↓','flex-end']].map(([icon,v])=>(
                               <button key={v} onMouseDown={e=>{e.preventDefault();setCs('valign',v)}}
                                 style={TB(valign===v,{width:26,height:26,borderRadius:5})}>{icon}</button>
@@ -805,35 +791,35 @@ export default function EditablePage({ page, pageIdx, profile, allPageTypes,
                             <div style={SEP}/>
 
                             {/* Bg color */}
-                            <span style={{fontSize:9,color:'rgba(255,255,255,0.35)',flexShrink:0}}>BG</span>
+                            <span style={{fontSize:11,color:'var(--text3)',flexShrink:0}}>BG</span>
                             {BG_PRESETS.map(c=>(
                               <button key={c} onMouseDown={e=>{e.preventDefault();setCs('bg',c)}} title={c==='transparent'?tp.transparentColor:c}
                                 style={{width:18,height:18,flexShrink:0,borderRadius:4,cursor:'pointer',padding:0,
                                   background:c==='transparent'?'none':c,
-                                  border:bg===c?'2px solid #f0c040':c==='transparent'?'1px dashed rgba(255,255,255,0.3)':'1px solid rgba(255,255,255,0.18)'}}/>
+                                  border:bg===c?'2px solid var(--accent)':c==='transparent'?'1px dashed rgba(255,255,255,0.3)':'1px solid var(--border-strong)'}}/>
                             ))}
                             <input type="color" value={bg==='transparent'?'#000000':bg} onMouseDown={e=>e.stopPropagation()}
                               onChange={e=>setCs('bg',e.target.value)}
                               style={{width:22,height:22,flexShrink:0,padding:1,
-                                border:'1px solid rgba(255,255,255,0.12)',borderRadius:5,cursor:'pointer',background:'transparent'}}/>
+                                border:'1px solid var(--border)',borderRadius:5,cursor:'pointer',background:'transparent'}}/>
 
                             <div style={SEP}/>
 
                             {/* Line height */}
-                            <span style={{fontSize:9,color:'rgba(255,255,255,0.35)',flexShrink:0,whiteSpace:'nowrap'}}>↕ interlinea</span>
+                            <span style={{fontSize:11,color:'var(--text3)',flexShrink:0,whiteSpace:'nowrap'}}>↕ interlinea</span>
                             <input type="range" min={0.9} max={3} step={0.05} value={lineHeight}
                               onMouseDown={e=>e.stopPropagation()} onChange={e=>setCs('lineHeight',parseFloat(e.target.value))}
                               style={{width:80,accentColor:'#d4aa5a',flexShrink:0}}/>
-                            <span style={{fontSize:10,color:'#bbb',width:30,textAlign:'right',flexShrink:0}}>{lineHeight.toFixed(2)}</span>
+                            <span style={{fontSize:11,color:'#bbb',width:30,textAlign:'right',flexShrink:0}}>{lineHeight.toFixed(2)}</span>
 
                             <div style={SEP}/>
 
                             {/* Letter spacing */}
-                            <span style={{fontSize:9,color:'rgba(255,255,255,0.35)',flexShrink:0,whiteSpace:'nowrap'}}>↔ spaziatura</span>
+                            <span style={{fontSize:11,color:'var(--text3)',flexShrink:0,whiteSpace:'nowrap'}}>↔ spaziatura</span>
                             <input type="range" min={-2} max={10} step={0.5} value={letterSpacing}
                               onMouseDown={e=>e.stopPropagation()} onChange={e=>setCs('letterSpacing',parseFloat(e.target.value))}
                               style={{width:80,accentColor:'#d4aa5a',flexShrink:0}}/>
-                            <span style={{fontSize:10,color:'#bbb',width:30,textAlign:'right',flexShrink:0}}>{letterSpacing}px</span>
+                            <span style={{fontSize:11,color:'#bbb',width:30,textAlign:'right',flexShrink:0}}>{letterSpacing}px</span>
                           </div>
                         )}
                       </div>,
@@ -842,7 +828,7 @@ export default function EditablePage({ page, pageIdx, profile, allPageTypes,
 
                     {/* Slot content — full-height textarea, gold outline shows active state */}
                     <div style={{width:'100%',height:'100%',background:bg,
-                      outline:'2px solid rgba(212,170,90,0.55)',outlineOffset:'-2px'}}>
+                      outline:'2px solid rgba(21,93,69,0.55)',outlineOffset:'-2px'}}>
                       <textarea ref={textareaRef} autoFocus value={item.text||''}
                         onChange={e=>updateCaption(slotIdx, e.target.value)}
                         onKeyDown={e=>{ if(e.key==='Escape'){ if(syncToImmich) syncCaptionToImmich(slotIdx); setEditCaptionIdx(null) } }}
@@ -877,11 +863,11 @@ export default function EditablePage({ page, pageIdx, profile, allPageTypes,
                       WebkitBoxOrient:'vertical'}}>
                       {item.text||<span style={{opacity:0.32}}>{tp.captionPlaceholder}</span>}
                     </span>
-                    <button className="slot-menu-btn" title="Azioni" onClick={e=>{
+                    <button className="slot-menu-btn" title={tp.slotActions} aria-label={tp.slotActions} onClick={e=>{
                       e.stopPropagation()
                       openSlotMenu(e, tp.slotMenuCaption, [
-                        {icon:'✏️', label:tp.editCaption, action:()=>{ setEditCaptionIdx(slotIdx); setSlotMenu(null) }},
-                        {icon:'🗑️', label:tp.captionRemove, action:()=>{ removeItem(slotIdx); setSlotMenu(null) }, danger:true},
+                        {label:tp.editCaption, action:()=>{ setEditCaptionIdx(slotIdx); setSlotMenu(null) }},
+                        {label:tp.captionRemove, action:()=>{ removeItem(slotIdx); setSlotMenu(null) }, danger:true},
                       ])
                     }}>⋮</button>
                   </div>
@@ -912,37 +898,36 @@ export default function EditablePage({ page, pageIdx, profile, allPageTypes,
         return (
           <div data-slot-menu="1" style={{
             position:'fixed', top, left, width:menuW, zIndex:9900,
-            background:'#1e2028', border:'1px solid #353840',
-            borderRadius:10, boxShadow:'0 12px 40px rgba(0,0,0,0.7)',
+            background:'var(--bg2)', border:'1px solid var(--border)',
+            borderRadius:10, boxShadow:'var(--shadow-lg)',
             overflow:'hidden',
           }}>
             {/* Arrow */}
             <div style={{position:'absolute',
               ...(fitsBelow
-                ? {top:-6, borderBottom:'6px solid #353840'}
-                : {bottom:-6, borderTop:'6px solid #353840'}),
+                ? {top:-6, borderBottom:'6px solid var(--border)'}
+                : {bottom:-6, borderTop:'6px solid var(--border)'}),
               left:Math.max(10,Math.min(arrowLeft-6,menuW-22)),
               width:0,height:0,
               borderLeft:'6px solid transparent',borderRight:'6px solid transparent'}}/>
-            <div style={{padding:'6px 8px',borderBottom:'1px solid #2a2d35',
-              fontSize:10,color:'#6b7080',fontFamily:'var(--font-mono)',textAlign:'center',
-              letterSpacing:'0.06em',textTransform:'uppercase'}}>
+            <div style={{padding:'6px 8px',borderBottom:'1px solid var(--border)',
+              fontSize:11,color:'var(--text3)',fontFamily:'var(--font-body)',textAlign:'center',
+              }}>
               {slotMenu.title}
             </div>
-            {slotMenu.items.map(({icon,label,action,color,danger})=>{
-              // Strip leading emoji/symbol from label when icon already shows it
-              const displayLabel = icon ? label.replace(/^[^a-zA-ZÀ-ÖØ-öø-ÿ\d]+/, '').trim() : label
+            {slotMenu.items.map(({label,action,color,danger})=>{
+              // Strip leading emoji/symbol from label for a plain menu
+              const displayLabel = label.replace(/^[^a-zA-ZÀ-ÖØ-öø-ÿ\d]+/, '').trim()
               return (
               <button key={label} onClick={action} style={{
                 display:'flex',alignItems:'center',gap:10,width:'100%',padding:'11px 14px',
                 background:'none',border:'none',cursor:'pointer',textAlign:'left',
-                color: danger?'#e05050':'#e8e5de',
+                color: danger?'var(--danger)':'var(--text)',
                 fontSize:13,fontFamily:'var(--font-body)',
-                borderBottom:'1px solid #2a2d35',transition:'background 0.12s'}}
-                onMouseEnter={e=>e.currentTarget.style.background=danger?'rgba(224,80,80,0.08)':'rgba(255,255,255,0.05)'}
+                borderBottom:'1px solid var(--border)',transition:'background 0.12s'}}
+                onMouseEnter={e=>e.currentTarget.style.background=danger?'rgba(224,80,80,0.08)':'var(--bg3)'}
                 onMouseLeave={e=>e.currentTarget.style.background='none'}>
-                <span style={{fontSize:18,lineHeight:1}}>{icon}</span>
-                <span style={{fontWeight:500,color:color||(danger?'#e05050':'inherit')}}>{displayLabel}</span>
+                <span style={{fontWeight:500,color:color||(danger?'var(--danger)':'inherit')}}>{displayLabel}</span>
               </button>
             )})}
           </div>

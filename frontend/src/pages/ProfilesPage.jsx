@@ -111,7 +111,7 @@ function CollapsibleCard({ title, defaultOpen = true, actions, children }) {
         onClick={toggle}
       >
         <span style={{
-          fontSize:9, color:'var(--text3)', display:'inline-block', flexShrink:0,
+          fontSize:11, color:'var(--text3)', display:'inline-block', flexShrink:0,
           transform: open ? 'rotate(90deg)' : 'rotate(0deg)',
           transition:'transform 0.15s',
         }}>▶</span>
@@ -177,7 +177,7 @@ function CustomSizeManager({ customSizes, onAdd, onDelete }) {
               background:'var(--bg2)', border:'1px solid var(--border)',
               borderRadius:5, padding:'4px 10px', fontSize:11 }}>
               <span style={{ color:'var(--text)' }}>{cs.name}</span>
-              <span style={{ color:'var(--text3)', fontFamily:'var(--font-mono)', fontSize:10 }}>
+              <span style={{ color:'var(--text3)', fontFamily:'var(--font-body)', fontSize:11 }}>
                 {cs.w_mm}×{cs.h_mm}mm
               </span>
               <button onClick={()=>onDelete(cs.id)}
@@ -201,14 +201,14 @@ function MarginInput({ side, label, formValue, onCommit }) {
   }
   return (
     <div style={{display:'flex',flexDirection:'column',alignItems:'center',gap:3}}>
-      <label style={{fontSize:10,color:'var(--text3)',textAlign:'center',lineHeight:1.3,maxWidth:90}}>{label}</label>
+      <label style={{fontSize:11,color:'var(--text3)',textAlign:'center',lineHeight:1.3,maxWidth:90}}>{label}</label>
       <input type="number" className="form-input" min={0} max={50} step={0.5}
         value={txt}
         onChange={e => { setTxt(e.target.value); commit(e.target.value) }}
         onBlur={e => { commit(e.target.value) }}
         onKeyDown={e => { if(e.key==='Enter') { commit(e.target.value); e.target.blur() } }}
         style={{width:76,textAlign:'center'}}/>
-      <span style={{fontSize:9,color:'var(--text3)'}}>mm</span>
+      <span style={{fontSize:11,color:'var(--text3)'}}>mm</span>
     </div>
   )
 }
@@ -230,7 +230,7 @@ function MapPreviewPanel({ previewUrl, loading, onRefresh }) {
             position:'absolute', inset:0, display:'flex', alignItems:'center',
             justifyContent:'center', background:'rgba(0,0,0,.5)', zIndex:2,
           }}>
-            <span style={{color:'var(--gold)', fontSize:24}}>⟳</span>
+            <span style={{color:'var(--accent)', fontSize:24}}>⟳</span>
           </div>
         )}
         {previewUrl
@@ -504,9 +504,9 @@ export default function ProfilesPage() {
               ) : (
                 <>
                   <span style={{ fontSize:11, display:'flex', alignItems:'center', gap:4,
-                    color: autoSaveStatus==='error' ? '#e05050'
-                         : autoSaveStatus==='saving'||autoSaveStatus==='pending' ? 'var(--gold)'
-                         : autoSaveStatus==='saved' ? '#4ac585' : 'transparent' }}>
+                    color: autoSaveStatus==='error' ? 'var(--danger)'
+                         : autoSaveStatus==='saving'||autoSaveStatus==='pending' ? 'var(--accent)'
+                         : autoSaveStatus==='saved' ? 'var(--success)' : 'transparent' }}>
                     {autoSaveStatus==='pending' ? p.autoSavePending
                    : autoSaveStatus==='saving'  ? p.autoSaveSaving
                    : autoSaveStatus==='saved'   ? p.autoSaved
@@ -540,7 +540,7 @@ export default function ProfilesPage() {
               <div className="form-group">
                 <label className="form-label" style={{ display:'flex', justifyContent:'space-between' }}>
                   <span>{p.pageSizeLabel}</span>
-                  <button className="btn btn-sm" style={{ fontSize:10 }}
+                  <button className="btn btn-sm" style={{ fontSize:11 }}
                     onClick={()=>setShowCustomSizeMgr(s=>!s)}>
                     {showCustomSizeMgr ? p.closeCustomFormat : p.addCustomFormat}
                   </button>
@@ -560,14 +560,14 @@ export default function ProfilesPage() {
                       <button key={sz.id} onClick={()=>setForm(prev=>({...prev,page_size:sz.id,page_size_mm:[sz.w,sz.h]}))}
                         style={{
                           padding:'6px 12px', borderRadius:5, cursor:'pointer', fontSize:12,
-                          border:`2px solid ${active ? 'var(--gold)' : 'var(--border)'}`,
-                          background: active ? 'var(--gold-dim)' : 'var(--bg3)',
-                          color: active ? 'var(--gold)' : 'var(--text2)',
-                          fontFamily: 'var(--font-mono)',
+                          border:`2px solid ${active ? 'var(--accent)' : 'var(--border)'}`,
+                          background: active ? 'var(--accent-soft)' : 'var(--bg3)',
+                          color: active ? 'var(--accent)' : 'var(--text2)',
+                          fontFamily: 'var(--font-body)',
                         }}>
                         <div style={{ fontWeight:600 }}>{sz.name}</div>
-                        <div style={{ fontSize:10, opacity:0.7 }}>{sz.w}×{sz.h}mm</div>
-                        {sz.custom && <div style={{ fontSize:9, color:'var(--gold)', opacity:0.7 }}>custom</div>}
+                        <div style={{ fontSize:11, opacity:0.7 }}>{sz.w}×{sz.h}mm</div>
+                        {sz.custom && <div style={{ fontSize:11, color:'var(--accent)', opacity:0.7 }}>custom</div>}
                       </button>
                     )
                   })}
@@ -645,15 +645,15 @@ export default function ProfilesPage() {
                     <button onClick={()=>toggleLocked(true)}
                       style={{flex:1,padding:'8px 0',border:'none',borderRight:'1px solid var(--border)',
                         cursor:'pointer',fontWeight:marginLocked?600:400,
-                        background:marginLocked?'var(--gold-dim)':'var(--bg3)',
-                        color:marginLocked?'var(--gold)':'var(--text3)',transition:'background 0.15s,color 0.15s'}}>
+                        background:marginLocked?'var(--accent-soft)':'var(--bg3)',
+                        color:marginLocked?'var(--accent)':'var(--text3)',transition:'background 0.15s,color 0.15s'}}>
                       {p.singleMarginBtn}
                     </button>
                     <button onClick={()=>toggleLocked(false)}
                       style={{flex:1,padding:'8px 0',border:'none',
                         cursor:'pointer',fontWeight:!marginLocked?600:400,
-                        background:!marginLocked?'rgba(100,160,200,0.13)':'var(--bg3)',
-                        color:!marginLocked?'#7eb8d4':'var(--text3)',transition:'background 0.15s,color 0.15s'}}>
+                        background:!marginLocked?'rgba(43,108,143,0.10)':'var(--bg3)',
+                        color:!marginLocked?'var(--info)':'var(--text3)',transition:'background 0.15s,color 0.15s'}}>
                       {p.multiMarginBtn}
                     </button>
                   </div>
@@ -663,7 +663,7 @@ export default function ProfilesPage() {
                     <div style={{display:'flex',alignItems:'center',gap:14,marginBottom:12}}>
                       <MarginInput side="margin_top" label={p.singleMarginDesc}
                         formValue={mv('margin_top')} onCommit={handleMargin}/>
-                      <span style={{fontSize:10,color:'var(--text3)',lineHeight:1.5}}>
+                      <span style={{fontSize:11,color:'var(--text3)',lineHeight:1.5}}>
                         {p.singleMarginNote}
                       </span>
                     </div>
@@ -675,7 +675,7 @@ export default function ProfilesPage() {
                         <MarginInput side="margin_left"   label={p.marginOuter}  formValue={mv('margin_left')}   onCommit={handleMargin}/>
                         <MarginInput side="margin_right"  label={p.marginInner}  formValue={mv('margin_right')}  onCommit={handleMargin}/>
                       </div>
-                      <p style={{fontSize:10,color:'var(--text3)',lineHeight:1.4,marginBottom:12}}>
+                      <p style={{fontSize:11,color:'var(--text3)',lineHeight:1.4,marginBottom:12}}>
                         {p.innerMarginHint}
                       </p>
                     </div>
@@ -687,20 +687,20 @@ export default function ProfilesPage() {
                     {/* Spazio tra foto */}
                     <div style={{display:'flex',flexDirection:'column',gap:5,
                       paddingRight:20,marginRight:20,borderRight:'1px solid var(--border)'}}>
-                      <label style={{fontSize:10,color:'var(--text3)'}}>{p.gapSubLabel}</label>
+                      <label style={{fontSize:11,color:'var(--text3)'}}>{p.gapSubLabel}</label>
                       <div style={{display:'flex',alignItems:'center',gap:5}}>
                         <input type="number" className="form-input" min={0} max={30} step={0.5}
                           defaultValue={form.gap_mm} style={{width:76}}
                           onBlur={e=>{ const v=parseFloat(e.target.value); if(!isNaN(v)) set('gap_mm',v) }}
                           onKeyDown={e=>{ if(e.key==='Enter'){ const v=parseFloat(e.target.value); if(!isNaN(v)) set('gap_mm',v); e.target.blur() }}}/>
-                        <span style={{fontSize:10,color:'var(--text3)'}}>mm</span>
+                        <span style={{fontSize:11,color:'var(--text3)'}}>mm</span>
                       </div>
                     </div>
 
                     {/* Abbondanza */}
                     <div style={{display:'flex',flexDirection:'column',gap:5,
                       paddingRight:20,marginRight:20,borderRight:'1px solid var(--border)'}}>
-                      <label style={{fontSize:10,color:'var(--text3)'}}>{p.bleedSubLabel}</label>
+                      <label style={{fontSize:11,color:'var(--text3)'}}>{p.bleedSubLabel}</label>
                       <div style={{display:'flex',alignItems:'center',gap:6}}>
                         <label className="checkbox-label" style={{flexShrink:0}}>
                           <input type="checkbox" checked={form.bleed} onChange={e=>set('bleed',e.target.checked)}/>
@@ -710,13 +710,13 @@ export default function ProfilesPage() {
                           value={form.bleed_mm} disabled={!form.bleed}
                           onChange={e=>set('bleed_mm',parseFloat(e.target.value))}
                           style={{width:70,opacity:form.bleed?1:0.4}}/>
-                        <span style={{fontSize:10,color:'var(--text3)',opacity:form.bleed?1:0.4}}>mm</span>
+                        <span style={{fontSize:11,color:'var(--text3)',opacity:form.bleed?1:0.4}}>mm</span>
                       </div>
                     </div>
 
                     {/* Crocini di stampa */}
                     <div style={{display:'flex',flexDirection:'column',gap:5}}>
-                      <label style={{fontSize:10,color:'var(--text3)'}}>{p.cropMarksSubLabel}</label>
+                      <label style={{fontSize:11,color:'var(--text3)'}}>{p.cropMarksSubLabel}</label>
                       <label className="checkbox-label" style={{fontSize:11}}>
                         <input type="checkbox" checked={!!form.crop_marks}
                           onChange={e=>set('crop_marks',e.target.checked)}/>
@@ -750,28 +750,28 @@ export default function ProfilesPage() {
                 <div style={{display:'flex',flexDirection:'column',gap:6}}>
                   <div style={{display:'flex',gap:4,flexWrap:'wrap'}}>
                     <div style={{display:'flex',flexDirection:'column',gap:3}}>
-                      <span style={{fontSize:9,color:'var(--text3)',textTransform:'uppercase',letterSpacing:'0.06em'}}>{p.colorGroupRgb}</span>
+                      <span style={{fontSize:11,color:'var(--text3)',}}>{p.colorGroupRgb}</span>
                       <div style={{display:'flex',gap:4}}>
                         {['srgb','adobe_rgb'].map(v=>(
                           <button key={v} onClick={()=>set('color_profile',v)} title={p.colorProfileDesc[v]}
-                            style={{padding:'4px 8px',fontSize:10,borderRadius:5,cursor:'pointer',
-                              border:`1px solid ${form.color_profile===v?'var(--gold)':'var(--border)'}`,
-                              background:form.color_profile===v?'var(--gold-dim)':'var(--bg3)',
-                              color:form.color_profile===v?'var(--gold)':'var(--text2)'}}>
+                            style={{padding:'4px 8px',fontSize:11,borderRadius:5,cursor:'pointer',
+                              border:`1px solid ${form.color_profile===v?'var(--accent)':'var(--border)'}`,
+                              background:form.color_profile===v?'var(--accent-soft)':'var(--bg3)',
+                              color:form.color_profile===v?'var(--accent)':'var(--text2)'}}>
                             {p.colorProfiles[v]}
                           </button>
                         ))}
                       </div>
                     </div>
                     <div style={{display:'flex',flexDirection:'column',gap:3}}>
-                      <span style={{fontSize:9,color:'var(--text3)',textTransform:'uppercase',letterSpacing:'0.06em'}}>{p.colorGroupCmyk2}</span>
+                      <span style={{fontSize:11,color:'var(--text3)',}}>{p.colorGroupCmyk2}</span>
                       <div style={{display:'flex',gap:4}}>
                         {['fogra39','fogra51','swop'].map(v=>(
                           <button key={v} onClick={()=>set('color_profile',v)} title={p.colorProfileDesc[v]}
-                            style={{padding:'4px 8px',fontSize:10,borderRadius:5,cursor:'pointer',
-                              border:`1px solid ${form.color_profile===v?'#7eb8d4':'var(--border)'}`,
-                              background:form.color_profile===v?'rgba(126,184,212,0.15)':'var(--bg3)',
-                              color:form.color_profile===v?'#7eb8d4':'var(--text2)'}}>
+                            style={{padding:'4px 8px',fontSize:11,borderRadius:5,cursor:'pointer',
+                              border:`1px solid ${form.color_profile===v?'var(--info)':'var(--border)'}`,
+                              background:form.color_profile===v?'rgba(43,108,143,0.10)':'var(--bg3)',
+                              color:form.color_profile===v?'var(--info)':'var(--text2)'}}>
                             {p.colorProfiles[v]}
                           </button>
                         ))}
@@ -804,13 +804,13 @@ export default function ProfilesPage() {
           {/* ── Page types ──────────────────────────────────────────────────── */}
           <CollapsibleCard title={p.pageTypesCard}
             actions={<>
-              <button className="btn btn-sm" style={{fontSize:10}} title={p.exportLayoutsTitle}
+              <button className="btn btn-sm" style={{fontSize:11}} title={p.exportLayoutsTitle}
                 onClick={()=>{
                   const data={page_types:form.page_types,exported_from:form.name,date:new Date().toISOString()}
                   const a=document.createElement('a');a.href='data:application/json,'+encodeURIComponent(JSON.stringify(data,null,2))
                   a.download=`layouts-${(form.name||'profilo').replace(/\s+/g,'_')}.json`;a.click()
                 }}>{p.exportLayouts}</button>
-              <label className="btn btn-sm" style={{fontSize:10,cursor:'pointer'}} title={p.importLayoutsTitle}>
+              <label className="btn btn-sm" style={{fontSize:11,cursor:'pointer'}} title={p.importLayoutsTitle}>
                 {p.importLayouts}
                 <input type="file" accept=".json" style={{display:'none'}} onChange={e=>{
                   const file=e.target.files?.[0]; if(!file) return
@@ -880,7 +880,7 @@ export default function ProfilesPage() {
                         <input type="color" value={cs.color||'#e8e6e0'}
                           onChange={e=>setCs('color', e.target.value)}
                           style={{ width:40, height:34, padding:2, border:'1px solid var(--border)', borderRadius:5, cursor:'pointer' }}/>
-                        <input className="form-input" style={{ flex:1, fontFamily:'var(--font-mono)', fontSize:12 }}
+                        <input className="form-input" style={{ flex:1, fontFamily:'var(--font-body)', fontSize:12 }}
                           value={cs.color||'#e8e6e0'} onChange={e=>setCs('color', e.target.value)}/>
                       </div>
                     </div>
@@ -890,7 +890,7 @@ export default function ProfilesPage() {
                         <input type="color" value={cs.bg||'#111116'}
                           onChange={e=>setCs('bg', e.target.value)}
                           style={{ width:40, height:34, padding:2, border:'1px solid var(--border)', borderRadius:5, cursor:'pointer' }}/>
-                        <input className="form-input" style={{ flex:1, fontFamily:'var(--font-mono)', fontSize:12 }}
+                        <input className="form-input" style={{ flex:1, fontFamily:'var(--font-body)', fontSize:12 }}
                           value={cs.bg||'#111116'} onChange={e=>setCs('bg', e.target.value)}/>
                       </div>
                     </div>
@@ -903,13 +903,13 @@ export default function ProfilesPage() {
                         <button onClick={()=>setCs('bold', !cs.bold)}
                           style={{ width:36,height:34,borderRadius:5,border:'1px solid var(--border)',
                             cursor:'pointer',fontWeight:'bold',fontSize:14,
-                            background:cs.bold?'var(--gold-dim)':'var(--bg3)',
-                            color:cs.bold?'var(--gold)':'var(--text2)' }}>B</button>
+                            background:cs.bold?'var(--accent-soft)':'var(--bg3)',
+                            color:cs.bold?'var(--accent)':'var(--text2)' }}>B</button>
                         <button onClick={()=>setCs('italic', !cs.italic)}
                           style={{ width:36,height:34,borderRadius:5,border:'1px solid var(--border)',
                             cursor:'pointer',fontStyle:'italic',fontSize:14,
-                            background:cs.italic?'var(--gold-dim)':'var(--bg3)',
-                            color:cs.italic?'var(--gold)':'var(--text2)' }}>I</button>
+                            background:cs.italic?'var(--accent-soft)':'var(--bg3)',
+                            color:cs.italic?'var(--accent)':'var(--text2)' }}>I</button>
                       </div>
                     </div>
                     <div className="form-group">
@@ -919,8 +919,8 @@ export default function ProfilesPage() {
                           <button key={v} onClick={()=>setCs('align', v)}
                             style={{ width:36,height:34,borderRadius:5,border:'1px solid var(--border)',
                               cursor:'pointer',fontSize:14,
-                              background:cs.align===v?'var(--gold-dim)':'var(--bg3)',
-                              color:cs.align===v?'var(--gold)':'var(--text2)' }}>{icon}</button>
+                              background:cs.align===v?'var(--accent-soft)':'var(--bg3)',
+                              color:cs.align===v?'var(--accent)':'var(--text2)' }}>{icon}</button>
                         ))}
                       </div>
                     </div>
@@ -931,8 +931,8 @@ export default function ProfilesPage() {
                           <button key={v} onClick={()=>setCs('valign', v)}
                             style={{ width:36,height:34,borderRadius:5,border:'1px solid var(--border)',
                               cursor:'pointer',fontSize:14,
-                              background:cs.valign===v?'var(--gold-dim)':'var(--bg3)',
-                              color:cs.valign===v?'var(--gold)':'var(--text2)' }}>{icon}</button>
+                              background:cs.valign===v?'var(--accent-soft)':'var(--bg3)',
+                              color:cs.valign===v?'var(--accent)':'var(--text2)' }}>{icon}</button>
                         ))}
                       </div>
                     </div>
@@ -1006,8 +1006,8 @@ export default function ProfilesPage() {
                           <button key={v} onClick={() => setBc('position', v)}
                             style={{ padding:'4px 8px', borderRadius:5, border:'1px solid var(--border)',
                               cursor:'pointer', fontSize:11, textAlign:'center',
-                              background: (bc.position||'bottom-right')===v ? 'var(--gold-dim)' : 'var(--bg3)',
-                              color: (bc.position||'bottom-right')===v ? 'var(--gold)' : 'var(--text2)' }}>
+                              background: (bc.position||'bottom-right')===v ? 'var(--accent-soft)' : 'var(--bg3)',
+                              color: (bc.position||'bottom-right')===v ? 'var(--accent)' : 'var(--text2)' }}>
                             {label}
                           </button>
                         ))}
@@ -1020,8 +1020,8 @@ export default function ProfilesPage() {
                           <button key={v} onClick={() => setBc('shape', v)}
                             style={{ padding:'4px 8px', borderRadius: v==='pill'?20:v==='rounded'?6:2,
                               border:'1px solid var(--border)', cursor:'pointer', fontSize:11,
-                              background: (bc.shape||'rounded')===v ? 'var(--gold-dim)' : 'var(--bg3)',
-                              color: (bc.shape||'rounded')===v ? 'var(--gold)' : 'var(--text2)' }}>
+                              background: (bc.shape||'rounded')===v ? 'var(--accent-soft)' : 'var(--bg3)',
+                              color: (bc.shape||'rounded')===v ? 'var(--accent)' : 'var(--text2)' }}>
                             {label}
                           </button>
                         ))}
@@ -1042,7 +1042,7 @@ export default function ProfilesPage() {
                         <input type="color" value={bc.bg_color||'#000000'}
                           onChange={e => setBc('bg_color', e.target.value)}
                           style={{ width:40, height:34, padding:2, border:'1px solid var(--border)', borderRadius:5, cursor:'pointer' }}/>
-                        <input className="form-input" style={{ flex:1, fontFamily:'var(--font-mono)', fontSize:12 }}
+                        <input className="form-input" style={{ flex:1, fontFamily:'var(--font-body)', fontSize:12 }}
                           value={bc.bg_color||'rgba(0,0,0,0.55)'} onChange={e => setBc('bg_color', e.target.value)}/>
                       </div>
                     </div>
@@ -1052,7 +1052,7 @@ export default function ProfilesPage() {
                         <input type="color" value={bc.text_color||'#ffffff'}
                           onChange={e => setBc('text_color', e.target.value)}
                           style={{ width:40, height:34, padding:2, border:'1px solid var(--border)', borderRadius:5, cursor:'pointer' }}/>
-                        <input className="form-input" style={{ flex:1, fontFamily:'var(--font-mono)', fontSize:12 }}
+                        <input className="form-input" style={{ flex:1, fontFamily:'var(--font-body)', fontSize:12 }}
                           value={bc.text_color||'#ffffff'} onChange={e => setBc('text_color', e.target.value)}/>
                       </div>
                     </div>
@@ -1089,14 +1089,14 @@ export default function ProfilesPage() {
           {/* ── GPS Map style ────────────────────────────────────────────────── */}
           <CollapsibleCard title={p.mapCard}
             actions={<>
-              <button className="btn btn-sm" style={{fontSize:10}}
+              <button className="btn btn-sm" style={{fontSize:11}}
                 onClick={()=>{
                   const a=document.createElement('a')
                   a.href='data:application/json,'+encodeURIComponent(JSON.stringify(ms,null,2))
                   a.download=`map-style-${(form.name||'profilo').replace(/\s+/g,'_')}.json`
                   a.click()
                 }}>{p.mapExportBtn}</button>
-              <label className="btn btn-sm" style={{fontSize:10,cursor:'pointer'}}>
+              <label className="btn btn-sm" style={{fontSize:11,cursor:'pointer'}}>
                 {p.mapImportBtn}
                 <input type="file" accept=".json" style={{display:'none'}} onChange={e=>{
                   const file=e.target.files?.[0]; if(!file) return
@@ -1109,7 +1109,7 @@ export default function ProfilesPage() {
                   }; r.readAsText(file); e.target.value=''
                 }}/>
               </label>
-              <button className="btn btn-sm" style={{fontSize:10}}
+              <button className="btn btn-sm" style={{fontSize:11}}
                 onClick={()=>set('map_style', {...DEFAULT_MAP_STYLE})}>
                 {p.mapDefaultBtn}
               </button>
@@ -1127,7 +1127,7 @@ export default function ProfilesPage() {
                   <p className="text-xs text-muted" style={{marginBottom:8}}>
                     {p.tileProviderHint(p.impostazioni).split(p.impostazioni)[0]}
                     <a href="#" onClick={e=>{e.preventDefault();window.location.href='/config'}}
-                      style={{color:'var(--gold)'}}>{p.impostazioni}</a>
+                      style={{color:'var(--accent)'}}>{p.impostazioni}</a>
                     {p.tileProviderHint(p.impostazioni).split(p.impostazioni)[1]}
                     {!stadiaKeySet && <span style={{color:'var(--danger)',marginLeft:6}}>{p.stadiaKeyMissing}</span>}
                   </p>
@@ -1139,19 +1139,19 @@ export default function ProfilesPage() {
                         <label key={ts.id}
                           style={{display:'flex',alignItems:'center',gap:8,cursor:'pointer',
                             padding:'6px 10px',borderRadius:5,
-                            background: ms.tile_style===ts.id ? 'var(--gold-dim)' : 'var(--bg3)',
-                            border:`1px solid ${ms.tile_style===ts.id?'var(--gold)':'var(--border)'}`,
+                            background: ms.tile_style===ts.id ? 'var(--accent-soft)' : 'var(--bg3)',
+                            border:`1px solid ${ms.tile_style===ts.id?'var(--accent)':'var(--border)'}`,
                           }}>
                           <input type="radio" name="tile_style" value={ts.id}
                             checked={ms.tile_style===ts.id}
                             onChange={()=>setMs('tile_style',ts.id)}
-                            style={{accentColor:'var(--gold)'}}/>
+                            style={{accentColor:'var(--accent)'}}/>
                           <div style={{flex:1}}>
                             <div style={{display:'flex',alignItems:'center',gap:6}}>
                               <span style={{fontSize:12,color:'var(--text)',fontWeight:ms.tile_style===ts.id?600:400}}>
                                 {ts.label}
                               </span>
-                              <span style={{fontSize:9,padding:'1px 5px',borderRadius:3,
+                              <span style={{fontSize:11,padding:'1px 5px',borderRadius:3,
                                 background: needsKey ? 'rgba(200,80,80,0.18)' : 'rgba(80,180,80,0.18)',
                                 color: needsKey ? (warn?'var(--danger)':'var(--text3)') : '#6db96d',
                                 border: `1px solid ${needsKey?(warn?'rgba(200,80,80,0.4)':'var(--border)'):'rgba(80,180,80,0.3)'}`,
@@ -1159,7 +1159,7 @@ export default function ProfilesPage() {
                                 {needsKey ? (stadiaKeySet ? p.tileStadiaBadge : p.tileKeyMissing) : p.tileFreeLabel}
                               </span>
                             </div>
-                            <div style={{fontSize:10,color:'var(--text3)'}}>{p.tileDescs[ts.id] || ts.desc}</div>
+                            <div style={{fontSize:11,color:'var(--text3)'}}>{p.tileDescs[ts.id] || ts.desc}</div>
                           </div>
                         </label>
                       )
@@ -1180,11 +1180,11 @@ export default function ProfilesPage() {
                         style={{
                           display:'flex', flexDirection:'column', alignItems:'center', gap:4,
                           padding:'8px 10px', borderRadius:6, cursor:'pointer', border:'none',
-                          background: ms.marker_shape===sh.id ? 'var(--gold-dim)' : 'var(--bg3)',
-                          outline: ms.marker_shape===sh.id ? '1.5px solid var(--gold)' : '1.5px solid var(--border)',
+                          background: ms.marker_shape===sh.id ? 'var(--accent-soft)' : 'var(--bg3)',
+                          outline: ms.marker_shape===sh.id ? '1.5px solid var(--accent)' : '1.5px solid var(--border)',
                         }}>
                         {sh.icon(ms.marker_color || '#d4aa5a')}
-                        <span style={{fontSize:10, color: ms.marker_shape===sh.id ? 'var(--gold)' : 'var(--text3)'}}>
+                        <span style={{fontSize:11, color: ms.marker_shape===sh.id ? 'var(--accent)' : 'var(--text3)'}}>
                           {p.markerShapeLabels[sh.id] || sh.label}
                         </span>
                       </button>
@@ -1199,7 +1199,7 @@ export default function ProfilesPage() {
                         <input type="color" value={ms.marker_color}
                           onChange={e=>setMs('marker_color',e.target.value)}
                           style={{width:36,height:36,border:'none',cursor:'pointer',borderRadius:4}}/>
-                        <input className="form-input" style={{width:80,fontFamily:'var(--font-mono)',fontSize:11}}
+                        <input className="form-input" style={{width:80,fontFamily:'var(--font-body)',fontSize:11}}
                           value={ms.marker_color} onChange={e=>setMs('marker_color',e.target.value)}/>
                       </div>
                     </div>
@@ -1219,7 +1219,7 @@ export default function ProfilesPage() {
                     <label style={{display:'flex',alignItems:'center',gap:8,cursor:'pointer'}}>
                       <input type="checkbox" checked={ms.show_route}
                         onChange={e=>setMs('show_route',e.target.checked)}
-                        style={{accentColor:'var(--gold)'}}/>
+                        style={{accentColor:'var(--accent)'}}/>
                       <span style={{fontSize:12,color:'var(--text)'}}>{p.routeShowLabel}</span>
                     </label>
                     <div style={{display:'flex',gap:16,alignItems:'flex-end',flexWrap:'wrap',opacity:ms.show_route?1:0.4}}>
@@ -1230,7 +1230,7 @@ export default function ProfilesPage() {
                             onChange={e=>setMs('route_color',e.target.value)}
                             disabled={!ms.show_route}
                             style={{width:36,height:36,border:'none',cursor:'pointer',borderRadius:4}}/>
-                          <input className="form-input" style={{width:80,fontFamily:'var(--font-mono)',fontSize:11}}
+                          <input className="form-input" style={{width:80,fontFamily:'var(--font-body)',fontSize:11}}
                             value={ms.route_color} onChange={e=>setMs('route_color',e.target.value)}
                             disabled={!ms.show_route}/>
                         </div>
@@ -1261,7 +1261,7 @@ export default function ProfilesPage() {
                         <input type="color" value={ms[key]}
                           onChange={e=>setMs(key,e.target.value)}
                           style={{width:28,height:28,border:'none',cursor:'pointer',borderRadius:3}}/>
-                        <input className="form-input" style={{width:80,fontFamily:'var(--font-mono)',fontSize:11}}
+                        <input className="form-input" style={{width:80,fontFamily:'var(--font-body)',fontSize:11}}
                           value={ms[key]} onChange={e=>setMs(key,e.target.value)}/>
                         <span style={{fontSize:12,color:'var(--text3)'}}>{label}</span>
                       </div>
@@ -1285,17 +1285,17 @@ export default function ProfilesPage() {
           {/* ── Copertina settings ──────────────────────────────────────────── */}
           <CollapsibleCard title={p.coverCard2}
             actions={<>
-              <button className="btn btn-sm btn-primary" style={{fontSize:10}}
+              <button className="btn btn-sm btn-primary" style={{fontSize:11}}
                 onClick={()=>setCoverEditorOpen(true)}>
                 {p.coverEditBtn}
               </button>
-              <button className="btn btn-sm" style={{fontSize:10}}
+              <button className="btn btn-sm" style={{fontSize:11}}
                 onClick={()=>{
                   const cov = migrateCoverConfig(form.cover, form.cover_style)
                   const a=document.createElement('a');a.href='data:application/json,'+encodeURIComponent(JSON.stringify(cov,null,2))
                   a.download=`cover-${(form.name||'profilo').replace(/\s+/g,'_')}.json`;a.click()
                 }}>{p.coverExportBtn}</button>
-              <label className="btn btn-sm" style={{fontSize:10,cursor:'pointer'}}>
+              <label className="btn btn-sm" style={{fontSize:11,cursor:'pointer'}}>
                 {p.coverImportBtn}
                 <input type="file" accept=".json" style={{display:'none'}} onChange={e=>{
                   const file=e.target.files?.[0]; if(!file) return
@@ -1329,7 +1329,7 @@ export default function ProfilesPage() {
                             min={1} max={80} step={0.5}
                             value={displayW}
                             onChange={e=>set('cover',{...cover,spine_width_mm:Math.max(1,Math.min(80,+e.target.value||5))})}/>
-                          <button className="btn btn-sm" style={{fontSize:10}}
+                          <button className="btn btn-sm" style={{fontSize:11}}
                             title={p.coverSpineAutoTitle}
                             onClick={()=>set('cover',{...cover,spine_width_mm:null})}>
                             {p.coverSpineAutoBtn(override!==null&&override!==undefined)}
@@ -1412,11 +1412,11 @@ export default function ProfilesPage() {
           <div style={{
             position:'fixed', bottom:24, right:24, zIndex:9999,
             padding:'8px 16px', borderRadius:8, fontSize:12, fontWeight:500,
-            boxShadow:'0 4px 16px rgba(0,0,0,0.35)',
+            boxShadow:'var(--shadow)',
             background:'var(--bg2)', border:'1px solid var(--border)',
-            color: autoSaveStatus==='error'   ? '#e05050'
-                 : autoSaveStatus==='saving'||autoSaveStatus==='pending' ? 'var(--gold)'
-                 : '#4ac585',
+            color: autoSaveStatus==='error'   ? 'var(--danger)'
+                 : autoSaveStatus==='saving'||autoSaveStatus==='pending' ? 'var(--accent)'
+                 : 'var(--success)',
             transition:'opacity 0.3s',
           }}>
             {autoSaveStatus==='pending' ? p.autoSavePending
@@ -1449,7 +1449,6 @@ export default function ProfilesPage() {
       <div className="page-body">
         {profiles.length === 0 ? (
           <div className="empty-state">
-            <div className="icon">📐</div>
             <h3>{p.noProfiles}</h3>
             <p>{p.noProfilesHint}</p>
             <button className="btn btn-primary mt-4" onClick={startNew}>{p.createBtn}</button>

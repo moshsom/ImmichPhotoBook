@@ -13,11 +13,11 @@ export default function EditorialLayoutPicker({page, pageIdx, profile, photoAspe
   if (!options.length) return null
   const labels = {rows:t.editorialRows,columns:t.editorialColumns,grid:t.editorialGrid,
     hero:t.editorialHero,gallery:t.editorialGallery,full:t.editorialFull}
-  return <div style={{width:'100%',maxWidth:620,marginBottom:8,textAlign:'center'}}>
+  return <>
     <button className="btn btn-sm" aria-expanded={open} onClick={()=>setOpen(v=>!v)}>
       {t.editorialLayouts} {open?'▴':'▾'}
     </button>
-    {open && <div style={{marginTop:6,padding:8,border:'1px solid #8885',borderRadius:8}}>
+    {open && <div className="page-tools-panel">
       <div className="text-xs text-muted" style={{marginBottom:8}}>{t.editorialHint}</div>
       <div style={{display:'flex',justifyContent:'center',flexWrap:'wrap',gap:8}}>
         {options.map(option=><button key={option.style} className="btn btn-sm"
@@ -41,5 +41,5 @@ export default function EditorialLayoutPicker({page, pageIdx, profile, photoAspe
         </button>)}
       </div>
     </div>}
-  </div>
+  </>
 }

@@ -5,11 +5,11 @@ import { useT } from '../i18n.jsx'
 import { calcSpineWidthMm } from './CoverConfig'
 
 const COLOR_PROFILES = [
-  { id:'srgb',      label:'sRGB',          hint:'Standard web e consumer.' },
-  { id:'adobe_rgb', label:'Adobe RGB 1998', hint:'Gamut più ampio. Per laboratori professionali.' },
-  { id:'fogra39',   label:'FOGRA39',        hint:'ISO Coated v2 — standard europeo offset.' },
-  { id:'fogra51',   label:'FOGRA51',        hint:'PSO Coated v3 — versione aggiornata.' },
-  { id:'swop',      label:'SWOP',           hint:'US Web Coated — standard USA.' },
+  { id:'srgb',      label:'sRGB' },
+  { id:'adobe_rgb', label:'Adobe RGB 1998' },
+  { id:'fogra39',   label:'FOGRA39' },
+  { id:'fogra51',   label:'FOGRA51' },
+  { id:'swop',      label:'SWOP' },
 ]
 
 const DPI_OPTIONS = [150, 200, 300, 600]
@@ -36,8 +36,7 @@ function NumInput({ value, min, max, step = 1, onChange, style }) {
 function Section({ title, children }) {
   return (
     <div style={{ marginBottom:16 }}>
-      <p style={{ fontSize:10, fontFamily:'var(--font-mono)', color:'var(--text3)',
-        textTransform:'uppercase', letterSpacing:'0.1em', fontWeight:600,
+      <p style={{ fontSize:14, color:'var(--text)', fontWeight:600,
         marginBottom:8, paddingBottom:4, borderBottom:'1px solid var(--border)' }}>
         {title}
       </p>
@@ -49,11 +48,11 @@ function Section({ title, children }) {
 function Row({ label, children, hint }) {
   return (
     <div style={{ display:'flex', alignItems:'center', gap:8, marginBottom:8 }}>
-      <span style={{ fontSize:12, color:'var(--text2)', flex:'0 0 170px', lineHeight:1.3 }}>{label}</span>
+      <span style={{ fontSize:14, color:'var(--text2)', flex:'0 1 170px', lineHeight:1.3 }}>{label}</span>
       <div style={{ flex:1, display:'flex', alignItems:'center', gap:6 }}>
         {children}
       </div>
-      {hint && <span style={{ fontSize:10, color:'var(--text3)', flex:'0 0 auto', maxWidth:120, lineHeight:1.3 }}>{hint}</span>}
+      {hint && <span style={{ fontSize:11, color:'var(--text3)', flex:'0 0 auto', maxWidth:120, lineHeight:1.3 }}>{hint}</span>}
     </div>
   )
 }
@@ -61,7 +60,7 @@ function Row({ label, children, hint }) {
 function InfoRow({ label, value }) {
   return (
     <div style={{ display:'flex', justifyContent:'space-between', padding:'3px 0',
-      borderBottom:'1px solid var(--border)', fontSize:11, fontFamily:'var(--font-mono)' }}>
+      borderBottom:'1px solid var(--border)', fontSize:13 }}>
       <span style={{ color:'var(--text2)' }}>{label}</span>
       <strong style={{ color:'var(--text)', maxWidth:'60%', textAlign:'right', wordBreak:'break-word' }}>{value}</strong>
     </div>
@@ -179,14 +178,14 @@ export default function ExportModal({ layout, onExport, exporting, onClose, exte
 
   return createPortal(
     <>
-      <div style={{ position:'fixed', inset:0, background:'rgba(0,0,0,0.72)', zIndex:9000 }}
+      <div style={{ position:'fixed', inset:0, background:'var(--scrim)', zIndex:9000 }}
         onClick={e => e.target === e.currentTarget && !exporting && onClose()}/>
-      <div style={{
+      <div data-dialog role="dialog" aria-modal="true" aria-label={te.title} style={{
         position:'fixed', top:'50%', left:'50%',
         transform:'translate(-50%,-50%)',
         width:580, maxHeight:'88vh',
         background:'var(--bg2)', border:'1px solid var(--border)',
-        borderRadius:14, boxShadow:'0 32px 96px rgba(0,0,0,0.8)',
+        borderRadius:14, boxShadow:'var(--shadow-lg)',
         zIndex:9001, display:'flex', flexDirection:'column', overflow:'hidden',
       }}>
 
@@ -195,16 +194,16 @@ export default function ExportModal({ layout, onExport, exporting, onClose, exte
           display:'flex', justifyContent:'space-between', alignItems:'center',
           background:'var(--bg3)', flexShrink:0 }}>
           <div>
-            <h3 style={{ fontFamily:'var(--font-display)', fontWeight:300, fontSize:20, marginBottom:2 }}>
+            <h3 style={{ fontFamily:'var(--font-body)', fontWeight:600, fontSize:20, marginBottom:2 }}>
               {te.title}
             </h3>
-            <p style={{ fontSize:11, color:'var(--text3)', fontFamily:'var(--font-mono)' }}>
+            <p style={{ fontSize:11, color:'var(--text3)', fontFamily:'var(--font-body)' }}>
               {layout?.album?.albumName || '—'} · {te.pages(nPages)}
             </p>
           </div>
           <button onClick={handleClose}
             style={{ background:'none', border:'none', color:'var(--text3)',
-              fontSize:20, cursor:'pointer', padding:'0 4px' }}>✕</button>
+              fontSize:20, cursor:'pointer', padding:'0 4px' }} aria-label={te.closeBtn}>✕</button>
         </div>
 
         {/* ── Body (scrollable) ── */}
@@ -265,8 +264,8 @@ export default function ExportModal({ layout, onExport, exporting, onClose, exte
                   return (
                     <option key={cp.id} value={cp.id}
                       disabled={!available}
-                      title={available ? cp.hint : info?.reason}
-                      style={{ color: available ? '#4caf50' : '#ef5350' }}>
+                      title={available ? t.profiles.colorProfileDesc?.[cp.id] : info?.reason}
+                      style={{ color: available ? 'var(--success)' : 'var(--danger)' }}>
                       {cp.label}
                     </option>
                   )
@@ -274,12 +273,12 @@ export default function ExportModal({ layout, onExport, exporting, onClose, exte
               </select>
             </Row>
             {selectedIcc?.available === false && (
-              <p style={{ fontSize:10, color:'#ef5350', marginTop:2, fontFamily:'var(--font-mono)' }}>
+              <p style={{ fontSize:11, color:'var(--danger)', marginTop:2, fontFamily:'var(--font-body)' }}>
                 ⚠ {selectedIcc.reason}
               </p>
             )}
-            <p style={{ fontSize:10, color:'var(--text3)', marginTop:2, fontFamily:'var(--font-mono)' }}>
-              {COLOR_PROFILES.find(c => c.id === settings.color_profile)?.hint}
+            <p style={{ fontSize:11, color:'var(--text3)', marginTop:2, fontFamily:'var(--font-body)' }}>
+              {t.profiles.colorProfileDesc?.[settings.color_profile]}
             </p>
           </Section>
 
@@ -292,13 +291,13 @@ export default function ExportModal({ layout, onExport, exporting, onClose, exte
                 ['separate', te.coverSeparate, te.coverSeparateHint],
                 ['package', print.packageLabel, print.packageHint],
               ].map(([mode, label, sub]) => (
-                <label key={mode} style={{ display:'flex', alignItems:'center', gap:8, cursor:'pointer', fontSize:12 }}>
+                <label key={mode} style={{ display:'flex', alignItems:'center', gap:8, cursor:'pointer', fontSize:14 }}>
                   <input type="radio" name="export_cover_mode" value={mode}
                     checked={exportMode === mode}
                     onChange={() => {setExportMode(mode);if(mode==='package')setQuality('original')}}/>
                   <span>
                     {label}
-                    {sub && <span style={{ fontSize:10, color:'var(--text3)', marginLeft:6, fontWeight:400 }}>{sub}</span>}
+                    {sub && <span style={{ fontSize:11, color:'var(--text3)', marginLeft:6, fontWeight:400 }}>{sub}</span>}
                   </span>
                 </label>
               ))}
@@ -311,7 +310,7 @@ export default function ExportModal({ layout, onExport, exporting, onClose, exte
 
           {/* Print marks */}
           <Section title={te.marksSection}>
-            <label style={{ display:'flex', alignItems:'center', gap:8, cursor:'pointer', fontSize:12 }}>
+            <label style={{ display:'flex', alignItems:'center', gap:8, cursor:'pointer', fontSize:14 }}>
               <input type="checkbox" checked={settings.crop_marks} disabled={exportMode==='package'}
                 onChange={e => set('crop_marks', e.target.checked)}/>
               {te.cropMarksLabel}
@@ -329,18 +328,18 @@ export default function ExportModal({ layout, onExport, exporting, onClose, exte
                 <button key={v} disabled={exportMode==='package'&&v!=='original'} onClick={() => setQuality(v)}
                   title={hint}
                   style={{ flex:1, padding:'7px 6px', fontSize:11, borderRadius:6,
-                    border:`1px solid ${quality===v?'var(--gold)':'var(--border)'}`,
-                    background: quality===v?'var(--gold-dim)':'var(--bg3)',
-                    color: quality===v?'var(--gold)':'var(--text2)',
+                    border:`1px solid ${quality===v?'var(--accent)':'var(--border)'}`,
+                    background: quality===v?'var(--accent-soft)':'var(--bg3)',
+                    color: quality===v?'var(--accent)':'var(--text2)',
                     cursor:'pointer', lineHeight:1.3, display:'flex', flexDirection:'column', alignItems:'center', gap:2 }}>
                   <span style={{ fontWeight:600 }}>{lbl}</span>
-                  <span style={{ fontSize:9, opacity:0.7 }}>{hint}</span>
+                  <span style={{ fontSize:11, opacity:0.7 }}>{hint}</span>
                 </button>
               ))}
             </div>
             {quality==='original'&&<p className="text-xs text-muted">{print.originalLimit}</p>}
             {quality === 'hires' && (
-              <p style={{ fontSize:10, color:'var(--text3)', marginTop:8, fontFamily:'var(--font-mono)' }}>
+              <p style={{ fontSize:11, color:'var(--text3)', marginTop:8, fontFamily:'var(--font-body)' }}>
                 {te.hiresWarn}
               </p>
             )}
@@ -349,7 +348,7 @@ export default function ExportModal({ layout, onExport, exporting, onClose, exte
           <Section title={print.title}>
             <button className="btn btn-sm" disabled={checking||exporting} onClick={checkPrint}>{checking?print.checking:print.run}</button>
             <p className="text-xs text-muted" style={{marginTop:6}}>{print.estimate}</p>
-            {preflightError&&<p role="alert" className="text-xs" style={{color:'#ff8e8e'}}>{preflightError}</p>}
+            {preflightError&&<p role="alert" className="text-xs" style={{color:'var(--danger)'}}>{preflightError}</p>}
             {report&&<div style={{marginTop:8}}>
               <InfoRow label={print.trim} value={report.trim_mm.join(' × ')+' mm'}/>
               <InfoRow label={print.checked} value={report.checked+'/'+report.placements}/>
@@ -375,14 +374,14 @@ export default function ExportModal({ layout, onExport, exporting, onClose, exte
           {exporting && progress && (
             <div style={{ marginBottom:12 }}>
               <div style={{ display:'flex', justifyContent:'space-between',
-                fontSize:11, color:'var(--text2)', marginBottom:4, fontFamily:'var(--font-mono)' }}>
+                fontSize:11, color:'var(--text2)', marginBottom:4, fontFamily:'var(--font-body)' }}>
                 <span>{progress.step || te.processing}</span>
                 <span>{pct > 0 ? `${pct}%` : ''}</span>
               </div>
               <div style={{ width:'100%', height:5, background:'var(--bg)',
                 borderRadius:3, overflow:'hidden' }}>
                 <div style={{ height:'100%', width:`${pct}%`,
-                  background:'var(--gold)', borderRadius:3,
+                  background:'var(--accent)', borderRadius:3,
                   transition:'width 0.4s ease' }}/>
               </div>
             </div>
@@ -391,30 +390,27 @@ export default function ExportModal({ layout, onExport, exporting, onClose, exte
           {/* Action buttons */}
           <div style={{ display:'flex', gap:8 }}>
             {exporting ? (
-              <button className="btn btn-danger" style={{ flex:1, justifyContent:'center', fontSize:12 }}
+              <button className="btn btn-danger" style={{ flex:1, justifyContent:'center', fontSize:14 }}
                 onClick={handleCancel}>
                 {te.stopBtn}
               </button>
             ) : (
               <>
-                <button className="btn btn-primary" style={{ flex:2, justifyContent:'center', fontSize:12 }}
+                <button className="btn btn-primary" style={{ flex:2, justifyContent:'center', fontSize:14 }}
                   disabled={exportMode==='package'&&(!cover.front||settings.spine_width_mm==null||quality!=='original'||!pages.length)} onClick={() => handleExport('pdf')}>
                   {exportMode==='package'?print.packageDownload:te.exportPdfBtn}
                 </button>
-                <button className="btn" style={{ flex:1, justifyContent:'center', fontSize:12 }}
+                <button className="btn" style={{ flex:1, justifyContent:'center', fontSize:14 }}
                   disabled={quality==='original'||exportMode==='package'} onClick={() => handleExport('svg')}
                   title={quality==='original'?print.svgPreview:te.svgNote}>
                   {te.svgBtn}
                 </button>
               </>
             )}
-            <button className="btn" style={{ justifyContent:'center', fontSize:12, minWidth:70 }}
-              onClick={handleClose}>
-              {exporting ? te.closeBtn : '✕'}
-            </button>
+            {exporting && <button className="btn" onClick={handleClose}>{te.closeBtn}</button>}
           </div>
           {!exporting && (
-            <p style={{ textAlign:'center', fontSize:9, color:'var(--text3)', marginTop:6, fontFamily:'var(--font-mono)' }}>
+            <p style={{ textAlign:'center', fontSize:11, color:'var(--text3)', marginTop:6, fontFamily:'var(--font-body)' }}>
               {te.svgNote}
             </p>
           )}

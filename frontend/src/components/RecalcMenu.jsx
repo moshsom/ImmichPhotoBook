@@ -5,7 +5,7 @@ import { useT } from '../i18n.jsx'
 export default function RecalcMenu({ anchorRef, currentPage, totalPages, busy, onAction, onClose }) {
   const t = useT(); const tp = t.preview
   const fromIdx = Math.max(0, currentPage)
-  const atTitle = currentPage === -1
+  const atTitle = currentPage === -1 || currentPage >= totalPages
   const isFirst  = fromIdx === 0
 
   const [pos, setPos] = useState(null)
@@ -15,7 +15,7 @@ export default function RecalcMenu({ anchorRef, currentPage, totalPages, busy, o
     if (!anchorRef?.current) return
     const update = () => {
       const r = anchorRef.current.getBoundingClientRect()
-      setPos({ top: r.top, left: r.right + 8 })
+      setPos({ top: r.bottom + 6, left: r.left })
     }
     update()
     window.addEventListener('resize', update)
@@ -25,20 +25,19 @@ export default function RecalcMenu({ anchorRef, currentPage, totalPages, busy, o
 
   if (!pos) return null
 
-  const menuTop  = Math.min(pos.top,  window.innerHeight - 560)
-  const menuLeft = Math.min(pos.left, window.innerWidth  - 360)
-  const maxH     = window.innerHeight - menuTop - 20
+  const width    = Math.min(348, window.innerWidth - 16)
+  const menuTop  = pos.top
+  const menuLeft = Math.max(8, Math.min(pos.left, window.innerWidth - width - 8))
+  const maxH     = window.innerHeight - menuTop - 60
 
   return createPortal(
     <>
-      {/* Backdrop per chiudere cliccando fuori */}
       <div style={{position:'fixed',inset:0,zIndex:9998}} onClick={onClose}/>
 
-      {/* Pannello menu — fuori dalla gerarchia del sidebar */}
       <div style={{
-        position:'fixed', top:menuTop, left:menuLeft, width:348,
+        position:'fixed', top:menuTop, left:menuLeft, width,
         background:'var(--bg2)', border:'1px solid var(--border)',
-        borderRadius:10, boxShadow:'0 24px 72px rgba(0,0,0,0.72)',
+        borderRadius:10, boxShadow:'var(--shadow-lg)',
         zIndex:9999, overflow:'hidden',
       }}>
         {/* Header */}
@@ -47,13 +46,12 @@ export default function RecalcMenu({ anchorRef, currentPage, totalPages, busy, o
           display:'flex', justifyContent:'space-between', alignItems:'center',
           background:'var(--bg3)',
         }}>
-          <span style={{fontFamily:'var(--font-mono)',fontSize:11,color:'var(--text3)',
-            textTransform:'uppercase',letterSpacing:'0.1em',fontWeight:500}}>
+          <span style={{fontFamily:'var(--font-body)',fontSize:11,color:'var(--text3)',fontWeight:500}}>
             {tp.recalcTitle}
           </span>
           <div style={{display:'flex',alignItems:'center',gap:10}}>
-            <span style={{fontSize:11,color:'var(--text3)',fontFamily:'var(--font-mono)'}}>
-              {atTitle ? tp.recalcCover : `pag. ${fromIdx + 1} / ${totalPages}`}
+            <span style={{fontSize:11,color:'var(--text3)',fontFamily:'var(--font-body)'}}>
+              {atTitle ? tp.recalcCover : tp.pageOf(fromIdx + 1, totalPages)}
             </span>
             <button onClick={onClose}
               style={{background:'none',border:'none',color:'var(--text3)',
@@ -65,8 +63,8 @@ export default function RecalcMenu({ anchorRef, currentPage, totalPages, busy, o
         <div style={{maxHeight:maxH, overflowY:'auto'}}>
           {SECTIONS.map((section, si) => (
             <div key={si} style={{borderBottom: si < SECTIONS.length - 1 ? '1px solid var(--border)' : 'none'}}>
-              <div style={{padding:'8px 16px 2px', fontSize:10, fontFamily:'var(--font-mono)',
-                color:'var(--text3)', letterSpacing:'0.09em', textTransform:'uppercase'}}>
+              <div style={{padding:'8px 16px 2px', fontSize:11, fontFamily:'var(--font-body)',
+                color:'var(--text3)', }}>
                 {section.title}
               </div>
               {section.items.map(opt => (
@@ -76,20 +74,19 @@ export default function RecalcMenu({ anchorRef, currentPage, totalPages, busy, o
                   style={{
                     width:'100%', display:'flex', gap:11, padding:'10px 16px',
                     alignItems:'flex-start', background:'transparent', border:'none',
-                    borderTop:'1px solid var(--border)',
+                    
                     cursor: (busy || opt.disabled) ? 'not-allowed' : 'pointer',
                     textAlign:'left', opacity: opt.disabled ? 0.38 : 1,
                     transition:'background 0.12s',
                   }}
                   onMouseEnter={e => { if (!opt.disabled && !busy) e.currentTarget.style.background = 'var(--bg3)' }}
                   onMouseLeave={e => e.currentTarget.style.background = 'transparent'}>
-                  <span style={{fontSize:19,flexShrink:0,lineHeight:1.3}}>{opt.icon}</span>
                   <div style={{flex:1,minWidth:0}}>
                     <div style={{
-                      fontSize:13, fontWeight:500, marginBottom:3, lineHeight:1.2,
-                      color: opt.danger ? 'var(--danger)' : opt.highlight ? 'var(--gold2)' : 'var(--text)',
+                      fontSize:14, fontWeight:600, marginBottom:3, lineHeight:1.2,
+                      color: opt.danger ? 'var(--danger)' : opt.highlight ? 'var(--accent-hover)' : 'var(--text)',
                     }}>{opt.label}</div>
-                    <div style={{fontSize:11,color:'var(--text3)',lineHeight:1.45}}>{opt.desc}</div>
+                    <div style={{fontSize:12,color:'var(--text3)',lineHeight:1.45}}>{opt.desc}</div>
                   </div>
                 </button>
               ))}
@@ -101,7 +98,7 @@ export default function RecalcMenu({ anchorRef, currentPage, totalPages, busy, o
           <div style={{padding:'10px 16px', borderTop:'1px solid var(--border)',
             display:'flex', alignItems:'center', gap:8, background:'var(--bg3)'}}>
             <span className="spinner" style={{width:14,height:14}}/>
-            <span style={{fontSize:12,color:'var(--text2)'}}>Operazione in corso…</span>
+            <span style={{fontSize:12,color:'var(--text2)'}}>{tp.working}</span>
           </div>
         )}
       </div>

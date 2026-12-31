@@ -107,10 +107,10 @@ export default function AIPhotoPicker({albumId, count=20, maxCount=60, exclude=[
             {proposal.asset_ids.map((id,i)=>{
               const note=proposal.visual_notes?.[id]
               return <button key={id} title={note?note.scene+' · '+note.composition:t.toggle} aria-label={t.toggle+' '+(i+1)} aria-pressed={selected.includes(id)}
-                style={{padding:0,borderRadius:5,border:selected.includes(id)?'2px solid var(--gold)':'2px solid transparent',overflow:'hidden',opacity:selected.includes(id)?1:.45,cursor:'pointer',background:'var(--bg2)',color:'var(--text)'}}
+                style={{padding:0,borderRadius:5,border:selected.includes(id)?'2px solid var(--accent)':'2px solid transparent',overflow:'hidden',opacity:selected.includes(id)?1:.45,cursor:'pointer',background:'var(--bg2)',color:'var(--text)'}}
                 onClick={()=>setSelected(prev=>prev.includes(id)?prev.filter(v=>v!==id):proposal.asset_ids.filter(v=>v===id||prev.includes(v)))}>
                 <img src={'/api/thumb/'+encodeURIComponent(id)} alt="" loading="lazy" style={{display:'block',width:'100%',aspectRatio:1,objectFit:'cover'}}/>
-                {note&&<span style={{display:'block',padding:4,fontSize:10,textAlign:'left'}}>
+                {note&&<span style={{display:'block',padding:4,fontSize:11,textAlign:'left'}}>
                   {note.scene}<br/>{t.visualQuality}: {note.technical_quality}/5
                 </span>}
               </button>

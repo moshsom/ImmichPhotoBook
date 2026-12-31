@@ -2,43 +2,51 @@ import { useState, useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import axios from 'axios'
 import { useT } from '../i18n.jsx'
+import { openSavedBook } from '../utils/bookSession'
+import Icon from './Icon'
 
 function ProjectRow({ project, fmt, onLoad, onDelete, selected }) {
   const t = useT(); const tp = t.preview
   return (
-    <div
+    <div role="button" tabIndex={0}
       onClick={() => onLoad(project.id)}
+      onKeyDown={e => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onLoad(project.id) } }}
       style={{
         display:'flex', gap:12, alignItems:'center',
         padding:'12px 14px', borderRadius:8, cursor:'pointer',
-        border: selected ? '1px solid var(--gold)' : '1px solid var(--border)',
+        border: selected ? '1px solid var(--accent)' : '1px solid var(--border)',
         marginBottom:8,
         transition:'background 0.12s, border-color 0.12s',
-        background: selected ? 'var(--gold-dim,rgba(212,175,55,0.08))' : 'var(--bg3)',
+        background: selected ? 'var(--accent-soft)' : 'var(--bg3)',
       }}
-      onMouseEnter={e => { if (!selected) { e.currentTarget.style.background='var(--bg)'; e.currentTarget.style.borderColor='var(--gold)' } }}
+      onMouseEnter={e => { if (!selected) { e.currentTarget.style.background='var(--bg)'; e.currentTarget.style.borderColor='var(--accent)' } }}
       onMouseLeave={e => { if (!selected) { e.currentTarget.style.background='var(--bg3)'; e.currentTarget.style.borderColor='var(--border)' } }}>
-      <span style={{ fontSize:24, flexShrink:0 }}>📖</span>
+      <span style={{ width:52, height:40, flexShrink:0, borderRadius:4, overflow:'hidden', background:'var(--bg3)',
+        display:'grid', placeItems:'center', color:'var(--text3)' }}>
+        {project.cover_asset_id
+          ? <img src={`/api/thumb/${project.cover_asset_id}`} alt="" loading="lazy" style={{ width:'100%', height:'100%', objectFit:'cover' }}/>
+          : <Icon name="pages"/>}
+      </span>
       <div style={{ flex:1, minWidth:0 }}>
         <p style={{ fontSize:14, fontWeight:500, color:'var(--text)', marginBottom:2,
           overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>
           {project.name}
         </p>
-        <p style={{ fontSize:11, color:'var(--text3)', fontFamily:'var(--font-mono)' }}>
-          {project.album_name} · {project.page_count} pag.
+        <p style={{ fontSize:11, color:'var(--text3)', fontFamily:'var(--font-body)' }}>
+          {project.album_name} · {tp.pages(project.page_count)}
           {project.profile_name ? ` · ${project.profile_name}` : ''}
         </p>
-        <p style={{ fontSize:10, color:'var(--text3)', fontFamily:'var(--font-mono)', marginTop:2 }}>
-          {project.saved_at ? `Salvato: ${fmt(project.saved_at)}` : ''}
+        <p style={{ fontSize:11, color:'var(--text3)', fontFamily:'var(--font-body)', marginTop:2 }}>
+          {project.saved_at ? tp.projectSavedAt(fmt(project.saved_at)) : ''}
         </p>
       </div>
       <button
         onClick={e => onDelete(project.id, project.name, e)}
-        title="Elimina progetto"
+        title={tp.projectDelete} aria-label={`${tp.projectDelete}: ${project.name}`}
         style={{ background:'none', border:'1px solid var(--border)',
           color:'var(--text3)', borderRadius:5, padding:'4px 8px',
           cursor:'pointer', fontSize:12, flexShrink:0 }}>
-        🗑️
+        <Icon name="trash" size={16}/>
       </button>
     </div>
   )
@@ -141,14 +149,7 @@ export default function ProjectModal({ mode, layout, photoTransforms, currentPag
   const handleLoad = async (pid) => {
     try {
       const r = await axios.get(`/api/projects/${pid}`)
-      sessionStorage.setItem('photobook_layout', JSON.stringify({
-        album: r.data.album,
-        profile: r.data.profile,
-        pages: r.data.pages,
-        locations: r.data.locations || [],
-      }))
-      sessionStorage.setItem('photobook_project_id', pid)
-      sessionStorage.setItem('photobook_project_name', r.data.name || '')
+      openSavedBook(pid, r.data)
       onLoad(r.data)   // parent aggiorna stato
       onClose()
     } catch {
@@ -158,7 +159,7 @@ export default function ProjectModal({ mode, layout, photoTransforms, currentPag
 
   const handleDelete = async (pid, name, e) => {
     e.stopPropagation()
-    if (!window.confirm(`Eliminare il progetto "${name}"?`)) return
+    if (!window.confirm(tp.projectDeleteConfirm(name))) return
     await axios.delete(`/api/projects/${pid}`)
     setProjects(p => p.filter(x => x.id !== pid))
   }
@@ -166,19 +167,19 @@ export default function ProjectModal({ mode, layout, photoTransforms, currentPag
   const fmt = iso => {
     if (!iso) return ''
     const d = new Date(iso)
-    return d.toLocaleDateString('it-IT') + ' ' + d.toLocaleTimeString('it-IT', { hour:'2-digit', minute:'2-digit' })
+    return d.toLocaleDateString(t.albums.localeDateLocale) + ' ' + d.toLocaleTimeString(t.albums.localeDateLocale, { hour:'2-digit', minute:'2-digit' })
   }
 
   return createPortal(
     <>
-      <div style={{ position:'fixed', inset:0, background:'rgba(0,0,0,0.75)', zIndex:8000 }}
+      <div style={{ position:'fixed', inset:0, background:'var(--scrim)', zIndex:8000 }}
         onClick={e => e.target===e.currentTarget && onClose()}/>
-      <div style={{
+      <div data-dialog role="dialog" aria-modal="true" aria-label={mode === 'save' ? tp.projectSaveTitle : tp.projectLoadTitle} style={{
         position:'fixed', top:'50%', left:'50%',
         transform:'translate(-50%,-50%)',
         width: 520, maxHeight:'80vh',
         background:'var(--bg2)', border:'1px solid var(--border)',
-        borderRadius:12, boxShadow:'0 24px 80px rgba(0,0,0,0.7)',
+        borderRadius:12, boxShadow:'var(--shadow-lg)',
         zIndex:8001, display:'flex', flexDirection:'column', overflow:'hidden',
       }}>
         {/* Header */}
@@ -186,13 +187,11 @@ export default function ProjectModal({ mode, layout, photoTransforms, currentPag
           display:'flex', justifyContent:'space-between', alignItems:'center',
           background:'var(--bg3)', flexShrink:0 }}>
           <div>
-            <h3 style={{ fontFamily:'var(--font-display)', fontWeight:300, fontSize:20, marginBottom:2 }}>
-              {mode === 'save' ? '💾 Salva progetto' : '📂 Apri progetto'}
+            <h3 style={{ fontFamily:'var(--font-body)', fontWeight:600, fontSize:20, marginBottom:2 }}>
+              {mode === 'save' ? tp.projectSaveTitle : tp.projectLoadTitle}
             </h3>
-            <p style={{ fontSize:11, color:'var(--text3)', fontFamily:'var(--font-mono)' }}>
-              {mode === 'save'
-                ? 'Salva il layout corrente per riprendere in un altro momento'
-                : 'Seleziona un progetto salvato per caricarlo'}
+            <p style={{ fontSize:11, color:'var(--text3)', fontFamily:'var(--font-body)' }}>
+              {mode === 'save' ? tp.projectSaveSubtitle : tp.projectLoadSubtitle}
             </p>
           </div>
           <button onClick={onClose} style={{ background:'none', border:'none',
@@ -204,41 +203,39 @@ export default function ProjectModal({ mode, layout, photoTransforms, currentPag
 
           {mode === 'save' && (
             <div>
-              <label className="form-label">Nome del progetto</label>
-              <input ref={nameRef} className="form-input" value={projectName}
+              <label className="form-label" htmlFor="project-name">{tp.projectNameLabel}</label>
+              <input id="project-name" ref={nameRef} className="form-input" value={projectName}
                 onChange={e => setProjectName(e.target.value)}
                 onKeyDown={e => e.key === 'Enter' && handleSave()}
-                placeholder="es. Vacanze estate 2024"/>
+                placeholder={tp.projectNamePlaceholder}/>
               <p className="text-xs text-muted" style={{ marginTop:6 }}>
-                {savedId
-                  ? `Premi "Aggiorna" per sovrascrivere, oppure "Salva come nuovo" per una copia`
-                  : 'Verrà creato un nuovo progetto'}
+                {tp.projectHint(savedId)}
               </p>
 
               <div style={{ display:'flex', gap:10, marginTop:20 }}>
                 {savedId && (
                   <button className="btn btn-primary" style={{ flex:1, justifyContent:'center' }}
                     onClick={handleSave} disabled={saving || !projectName.trim()}>
-                    {saving ? <><span className="spinner" style={{width:13,height:13}}/> Salvataggio…</> : '💾 Aggiorna'}
+                    {saving ? <><span className="spinner" style={{width:13,height:13}}/> {tp.projectSaving}</> : tp.projectUpdateBtn}
                   </button>
                 )}
                 <button className={`btn ${savedId ? '' : 'btn-primary'}`}
                   style={{ flex:1, justifyContent:'center' }}
                   onClick={savedId ? handleSaveNew : handleSave}
                   disabled={saving || !projectName.trim()}>
-                  {saving ? <><span className="spinner" style={{width:13,height:13}}/> Salvataggio…</>
-                    : savedId ? tp.projectSaveNewBtn : '💾 Salva'}
+                  {saving ? <><span className="spinner" style={{width:13,height:13}}/> {tp.projectSaving}</>
+                    : savedId ? tp.projectSaveNewBtn : tp.projectSaveBtn}
                 </button>
               </div>
 
               <hr className="divider"/>
               <p className="text-xs text-muted mb-4">
-                Sovrascivi un progetto esistente — <em>clicca per selezionare</em>
+                {tp.saveOverwrite}
               </p>
               {loading && <div style={{ textAlign:'center', padding:16 }}><span className="spinner"/></div>}
               {!loading && projects.length === 0 && (
                 <p className="text-sm text-muted" style={{ textAlign:'center', padding:16 }}>
-                  Nessun progetto salvato
+                  {tp.projectNone}
                 </p>
               )}
               {!loading && projects.map(p => (
@@ -248,7 +245,7 @@ export default function ProjectModal({ mode, layout, photoTransforms, currentPag
               ))}
               {!loading && projects.length === 0 && (
                 <button className="btn btn-sm" onClick={loadList} style={{ marginTop:8 }}>
-                  Aggiorna lista
+                  {tp.projectRefreshBtn}
                 </button>
               )}
             </div>
@@ -259,9 +256,9 @@ export default function ProjectModal({ mode, layout, photoTransforms, currentPag
               {loading && <div style={{ textAlign:'center', padding:32 }}><span className="spinner" style={{ width:24, height:24 }}/></div>}
               {!loading && projects.length === 0 && (
                 <div className="empty-state" style={{ padding:'40px 0' }}>
-                  <div className="icon" style={{ fontSize:36 }}>📭</div>
-                  <h3 style={{ fontSize:18 }}>Nessun progetto salvato</h3>
-                  <p>Usa "Salva progetto" dall'anteprima per conservare il tuo lavoro</p>
+                  <Icon name="folder" size={32}/>
+                  <h3 style={{ fontSize:18 }}>{tp.projectNone}</h3>
+                  <p>{tp.projectNoneHint}</p>
                 </div>
               )}
               {!loading && projects.map(p => (

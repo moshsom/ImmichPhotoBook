@@ -14,8 +14,8 @@ function ParamRow({ sectionKey, paramKey, schema, value, defaultValue, onChange,
 
   const inputStyle = {
     padding: '3px 8px', fontSize: 12, borderRadius: 5,
-    border: `1px solid ${isModified ? 'var(--gold)' : 'var(--border)'}`,
-    background: isModified ? 'rgba(212,170,90,0.08)' : 'var(--bg3)',
+    border: `1px solid ${isModified ? 'var(--accent)' : 'var(--border)'}`,
+    background: isModified ? 'rgba(21,93,69,0.08)' : 'var(--bg3)',
     color: 'var(--text)',
     width: type === 'color' ? 40 : type === 'bool' ? 'auto' : 110,
     height: 28,
@@ -47,8 +47,8 @@ function ParamRow({ sectionKey, paramKey, schema, value, defaultValue, onChange,
           </span>
           {isModified && (
             <span style={{
-              fontSize: 9, padding: '1px 5px', borderRadius: 3,
-              background: 'var(--gold-dim)', color: 'var(--gold)',
+              fontSize:11, padding: '1px 5px', borderRadius: 3,
+              background: 'var(--accent-soft)', color: 'var(--accent)',
               fontWeight: 600, letterSpacing: '0.04em',
             }}>
               {dc.modifiedBadge}
@@ -56,12 +56,12 @@ function ParamRow({ sectionKey, paramKey, schema, value, defaultValue, onChange,
           )}
         </div>
         {loc.description && (
-          <div style={{ fontSize: 10, color: 'var(--text3)', marginTop: 2, lineHeight: 1.4 }}>
+          <div style={{ fontSize:11, color: 'var(--text3)', marginTop: 2, lineHeight: 1.4 }}>
             {loc.description}
           </div>
         )}
-        <div style={{ fontSize: 10, color: 'var(--text3)', marginTop: 2 }}>
-          {dc.defaultLabel} <code style={{ fontSize: 10 }}>{String(defaultValue)}</code>
+        <div style={{ fontSize:11, color: 'var(--text3)', marginTop: 2 }}>
+          {dc.defaultLabel} <code style={{ fontSize:11 }}>{String(defaultValue)}</code>
         </div>
       </div>
 
@@ -85,7 +85,7 @@ function ParamRow({ sectionKey, paramKey, schema, value, defaultValue, onChange,
 
       {/* Min/max hint */}
       {type !== 'bool' && type !== 'color' && (
-        <div style={{ fontSize: 9, color: 'var(--text3)', textAlign: 'right', paddingTop: 6, whiteSpace: 'nowrap' }}>
+        <div style={{ fontSize:11, color: 'var(--text3)', textAlign: 'right', paddingTop: 6, whiteSpace: 'nowrap' }}>
           {meta.min !== undefined && `${meta.min} – ${meta.max}`}
         </div>
       )}
@@ -148,13 +148,13 @@ function SectionCard({ sectionKey, schema, current, defaults, onChange, onReset,
         </span>
         {modifiedCount > 0 && (
           <span style={{
-            fontSize: 10, padding: '2px 7px', borderRadius: 10,
-            background: 'var(--gold-dim)', color: 'var(--gold)', fontWeight: 600,
+            fontSize:11, padding: '2px 7px', borderRadius: 10,
+            background: 'var(--accent-soft)', color: 'var(--accent)', fontWeight: 600,
           }}>
             {modifiedCount}
           </span>
         )}
-        <span style={{ fontSize: 10, color: 'var(--text3)' }}>{filtered.length} param</span>
+        <span style={{ fontSize:11, color: 'var(--text3)' }}>{filtered.length} param</span>
         <span style={{ fontSize: 12, color: 'var(--text3)' }}>{open ? '▲' : '▼'}</span>
       </button>
 
@@ -275,13 +275,13 @@ export default function DeepConfigPage() {
 
       {/* Header */}
       <div style={{ marginBottom: 20 }}>
-        <h2 style={{ fontFamily: 'var(--font-display)', fontWeight: 300, fontSize: 22, margin: 0 }}>
+        <h2 style={{ fontFamily: 'var(--font-body)', fontWeight:600, fontSize: 22, margin: 0 }}>
           {t.title}
         </h2>
         <p style={{ fontSize: 12, color: 'var(--text3)', margin: '6px 0 0' }}>
           {t.subtitle}
         </p>
-        <p style={{ fontSize: 11, color: 'var(--gold)', margin: '4px 0 0' }}>
+        <p style={{ fontSize: 11, color: 'var(--accent)', margin: '4px 0 0' }}>
           {t.reloadHint}
         </p>
       </div>

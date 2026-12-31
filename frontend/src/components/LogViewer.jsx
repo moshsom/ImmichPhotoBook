@@ -7,13 +7,13 @@ import { createPortal } from 'react-dom'
 import { useT } from '../i18n.jsx'
 
 const C = {
-  bg:'#0c0d10', bg2:'#13141a', bg3:'#1a1c24', border:'#252830',
-  gold:'#d4aa5a', goldDim:'rgba(212,170,90,0.13)',
-  blue:'#4a9edd', blueDim:'rgba(74,158,221,0.12)',
-  green:'#5dbd7a', greenDim:'rgba(93,189,122,0.12)',
-  red:'#e05050',  redDim:'rgba(224,80,80,0.12)',
-  cyan:'#4dcfcf', text:'#e8e5de', text2:'#a8a49c', text3:'#5a5650',
-  mono:"'JetBrains Mono','Fira Code',monospace",
+  bg:'#ffffff', bg2:'#ffffff', bg3:'#f5f7f6', border:'#e1e6e4',
+  gold:'#8a5a00', goldDim:'rgba(138,90,0,0.10)',
+  blue:'#235d8a', blueDim:'rgba(35,93,138,0.10)',
+  green:'#1b7350', greenDim:'rgba(27,115,80,0.10)',
+  red:'#b3322f',  redDim:'rgba(179,50,47,0.10)',
+  cyan:'#1c6f78', text:'#17201d', text2:'#46524d', text3:'#64706b',
+  mono:"ui-monospace,SFMono-Regular,Menlo,monospace",
 }
 
 // ── Micro-components ──────────────────────────────────────────────────────────
@@ -221,8 +221,8 @@ function SlotCard({ slot }) {
           </div>
           {slot.datetime && <div style={{fontSize:10,color:C.text3,fontFamily:C.mono,marginTop:2}}>{slot.datetime?.slice(0,16).replace('T',' ')}</div>}
           <div style={{display:'flex',gap:4,flexWrap:'wrap',marginTop:5}}>
-            <Tag color={slot.photo_portrait?C.cyan:'#a07fd4'}>{slot.photo_portrait?'↕ V':'↔ H'} foto</Tag>
-            <Tag color={slot.slot_portrait ?C.cyan:'#a07fd4'}>{slot.slot_portrait ?'↕ V':'↔ H'} slot</Tag>
+            <Tag color={slot.photo_portrait?C.cyan:'#6d4aa8'}>{slot.photo_portrait?'↕ V':'↔ H'} foto</Tag>
+            <Tag color={slot.slot_portrait ?C.cyan:'#6d4aa8'}>{slot.slot_portrait ?'↕ V':'↔ H'} slot</Tag>
             {ok ? <Tag color={C.green}>✓ orient. match</Tag> : <Tag color={C.red}>⚠ mismatch</Tag>}
             {slot.has_caption   && <Tag color={C.gold}>💬 desc.</Tag>}
             {slot.is_favorite   && <Tag color={C.gold}>★ pref.</Tag>}
@@ -638,7 +638,7 @@ export default function LogViewer({ pageLogs, excludedPhotos=[], currentPage, on
       display:'flex',flexDirection:'column',background:'rgba(0,0,0,0.88)',backdropFilter:'blur(3px)'}}>
       <div style={{flex:1,display:'flex',flexDirection:'column',
         background:C.bg,margin:16,borderRadius:12,
-        border:`1px solid ${C.border}`,boxShadow:'0 32px 96px rgba(0,0,0,0.8)',
+        border:`1px solid ${C.border}`,boxShadow:'var(--shadow-lg)',
         overflow:'hidden',maxHeight:'calc(100vh - 32px)'}}>
 
         {/* ── Header ── */}

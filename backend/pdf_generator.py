@@ -282,6 +282,7 @@ def _draw_divider_page(c: canvas.Canvas, page: dict,
     """
     ds = page.get("_divider_style") or {}
 
+    _fill_paper(c, page, pw, ph)
     if bleed > 0 and crop_marks:
         _draw_bleed_marks(c, pw, ph, bleed)
 
@@ -290,6 +291,8 @@ def _draw_divider_page(c: canvas.Canvas, page: dict,
     asset_count = album_info.get("assetCount", 0)
     date_range  = album_info.get("dateRange", "")
     description = album_info.get("description", "")
+    # The editor stores the count in the language the book was made in.
+    count_text  = (album_info.get("countLabel") or f"{asset_count} fotografie") if asset_count else ""
 
     # ── Background + clip to content area (margins) ───────────────────────────
     bg = ds.get("bg", "#13141a")
@@ -324,7 +327,7 @@ def _draw_divider_page(c: canvas.Canvas, page: dict,
             c.drawCentredString(pw / 2, cy - _mm(10), date_range)
         if asset_count:
             c.setFont("Helvetica", _mm(5))
-            c.drawCentredString(pw / 2, cy - _mm(18), f"{asset_count} fotografie")
+            c.drawCentredString(pw / 2, cy - _mm(18), count_text)
         c.restoreState()
         return
 
@@ -347,7 +350,7 @@ def _draw_divider_page(c: canvas.Canvas, page: dict,
         if etype == "title":       return album_name  or ""
         if etype == "subtitle":    return description  or ""
         if etype == "date_range":  return date_range   or ""
-        if etype == "photo_count": return f"{asset_count} fotografie" if asset_count else ""
+        if etype == "photo_count": return count_text
         return ""
 
     # Content dimensions without bleed — match frontend DividerEditor canvas coordinate system
@@ -651,6 +654,16 @@ def _draw_title_page(c: canvas.Canvas, album: dict,
     c.drawRightString(pw - margin, foot_y, f"{photo_count} fotografie")
 
 
+def _fill_paper(c: canvas.Canvas, page: dict, pw: float, ph: float) -> None:
+    """Paint the page's theme paper edge to edge. Pages without a theme stay unprinted."""
+    paper = paper_color(page)
+    if paper:
+        c.saveState()
+        c.setFillColorRGB(*_hex_to_rgb(paper))
+        c.rect(0, 0, pw, ph, fill=1, stroke=0)
+        c.restoreState()
+
+
 def _draw_badge(c: canvas.Canvas, badge_text: str, sx: float, sy: float,
                 sw: float, sh: float, badge_config: dict) -> None:
     """Render a single text badge overlay on a photo slot in PDF coords."""
@@ -714,12 +727,7 @@ def _draw_photo_page_fast(c: canvas.Canvas, page: dict,
     pan_offsets: {"pageIdx_slotIdx": {x, y, zoom}} from frontend editor.
     page_idx: 0-based index into the pages list (matches frontend panKey).
     """
-    paper = paper_color(page)
-    if paper:
-        c.saveState()
-        c.setFillColorRGB(*_hex_to_rgb(paper))
-        c.rect(0, 0, pw, ph, fill=1, stroke=0)
-        c.restoreState()
+    _fill_paper(c, page, pw, ph)
     if bleed > 0 and crop_marks:
         _draw_bleed_marks(c, pw, ph, bleed)
     items = page.get("items", [])
@@ -1108,7 +1116,8 @@ def generate_pdf(
         album_info = {
             "albumName":  album.get("albumName", ""),
             "assetCount": len(album.get("assets", [])),
-            "dateRange":  _date_range(album.get("assets", [])),
+            "dateRange":  album.get("dateRange") or _date_range(album.get("assets", [])),
+            "countLabel": album.get("countLabel", ""),
         }
 
         # ── Helper: render body pages into canvas cv ──────────────────────────
@@ -1119,6 +1128,7 @@ def generate_pdf(
                 if on_page_progress:
                     on_page_progress(n_done + page_idx, n_jobs + n_pages)
                 if page.get("_album_cover") or page.get("_album_separator"):
+                    _fill_paper(cv_out, page, pw, ph)
                     cv_out.showPage()
                     page_counter += 1
                     continue

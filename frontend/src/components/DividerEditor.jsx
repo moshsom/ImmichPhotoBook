@@ -107,10 +107,10 @@ function elMeta(type, td) {
 }
 
 const FONT_FAMILY = {
-  display: 'var(--font-display, Georgia, serif)',
+  display: 'var(--print-sans)',
   serif:   'Georgia, "Times New Roman", serif',
-  sans:    'var(--font-body, system-ui, sans-serif)',
-  mono:    'var(--font-mono, monospace)',
+  sans:    'var(--print-sans)',
+  mono:    'var(--print-mono)',
 }
 
 // ── Resize handles (8 points around a block element) ─────────────────────────
@@ -266,7 +266,7 @@ export function DividerCanvas({
     document.addEventListener('mouseup', onUp)
   }
 
-  const selRing = (id) => id === selectedId ? { outline:'2px solid #4ac585', outlineOffset:2 } : {}
+  const selRing = (id) => id === selectedId ? { outline:'2px solid var(--success)', outlineOffset:2 } : {}
 
   // Build unified render list sorted by layer_order (index 0 = backmost)
   const allItemsFlat = [...(ds.elements||[]), ...(ds.lines||[])]
@@ -370,7 +370,7 @@ export function DividerCanvas({
               transform:'translate(-50%,-50%)',
               width:`${el.w||40}%`, height:`${el.h||30}%`,
               background: (hasPhoto || hasMap) ? 'transparent' : bgColor,
-              border: isSel ? '1px solid #4ac585' : `1px dashed rgba(255,255,255,${0.25 * opct + 0.05})`,
+              border: isSel ? '1px solid var(--success)' : `1px dashed rgba(255,255,255,${0.25 * opct + 0.05})`,
               display:'flex', alignItems:'center', justifyContent:'center',
               cursor: readOnly ? 'default' : 'move',
               pointerEvents:'auto', zIndex: zIdx,
@@ -410,7 +410,7 @@ export function DividerCanvas({
                 style={{
                   position:'absolute',
                   width:9, height:9,
-                  background:'#4ac585',
+                  background:'var(--success)',
                   border:'1.5px solid #fff',
                   borderRadius:2,
                   cursor: h.cursor,
@@ -493,8 +493,8 @@ function TextElProps({ el, onChange }) {
           {[['left','←',8],['center','⟺',50],['right','→',92]].map(([a,lbl,xDef]) => (
             <button key={a} onClick={() => up({ align:a, x:xDef })} style={{
               flex:1, padding:'3px 0', fontSize:13,
-              background: (el.align||'center')===a ? 'var(--gold)' : 'var(--bg3)',
-              color:       (el.align||'center')===a ? '#000' : 'var(--text3)',
+              background: (el.align||'center')===a ? 'var(--accent)' : 'var(--bg3)',
+              color:       (el.align||'center')===a ? 'var(--on-accent)' : 'var(--text3)',
               border:'1px solid var(--border)', borderRadius:5, cursor:'pointer',
             }}>{lbl}</button>
           ))}
@@ -544,8 +544,8 @@ function BlockElProps({ el, onChange, assets }) {
                 <button onClick={() => up({ photo_id:undefined, photo_zoom:1, photo_pan_x:0, photo_pan_y:0 })}
                   title={td.removePhotoTitle}
                   style={{ fontSize:11, padding:'4px 6px', cursor:'pointer',
-                    background:'none', border:'1px solid #e05050',
-                    borderRadius:5, color:'#e05050', flexShrink:0 }}>✕</button>
+                    background:'none', border:'1px solid var(--danger)',
+                    borderRadius:5, color:'var(--danger)', flexShrink:0 }}>✕</button>
               )}
             </div>
           </Row>
@@ -610,8 +610,8 @@ function LineProps({ line, onChange, onDelete }) {
           {[['h', td.horizLineLabel],['v', td.vertLineLabel]].map(([v,lbl]) => (
             <button key={v} onClick={() => up({ orientation:v })} style={{
               flex:1, padding:'3px 0', fontSize:11,
-              background: (line.orientation||'h')===v ? 'var(--gold)' : 'var(--bg3)',
-              color:       (line.orientation||'h')===v ? '#000' : 'var(--text3)',
+              background: (line.orientation||'h')===v ? 'var(--accent)' : 'var(--bg3)',
+              color:       (line.orientation||'h')===v ? 'var(--on-accent)' : 'var(--text3)',
               border:'1px solid var(--border)', borderRadius:5, cursor:'pointer',
             }}>{lbl}</button>
           ))}
@@ -638,7 +638,7 @@ function LineProps({ line, onChange, onDelete }) {
         </Row>
       </div>
       <button onClick={onDelete} style={{ width:'100%', padding:'5px 0', fontSize:11,
-        color:'#e05050', background:'none', border:'1px solid #e05050',
+        color:'var(--danger)', background:'none', border:'1px solid var(--danger)',
         borderRadius:5, cursor:'pointer', marginTop:6 }}>
         {td.removeLine}
       </button>
@@ -670,30 +670,30 @@ function PresetPanel({ ds, onLoad }) {
   }
   return (
     <div style={{ marginTop:8, borderTop:'1px solid var(--border)', paddingTop:8 }}>
-      <p style={{ fontSize:10, color:'var(--text3)', margin:'0 0 5px' }}>{td.presetLabel}</p>
+      <p style={{ fontSize:11, color:'var(--text3)', margin:'0 0 5px' }}>{td.presetLabel}</p>
       <div style={{ display:'flex', gap:3, marginBottom:5 }}>
-        <input className="form-input" style={{ fontSize:10, flex:1, padding:'2px 5px' }}
+        <input className="form-input" style={{ fontSize:11, flex:1, padding:'2px 5px' }}
           value={name} onChange={e=>setName(e.target.value)}
           onKeyDown={e=>e.key==='Enter'&&save()} placeholder={td.presetNamePlaceholder}/>
-        <button onClick={save} style={{ fontSize:9, padding:'2px 6px', background:'var(--bg3)',
+        <button onClick={save} style={{ fontSize:11, padding:'2px 6px', background:'var(--bg3)',
           border:'1px solid var(--border)', borderRadius:4, cursor:'pointer', color:'var(--text)' }}>
           {td.presetSaveBtn}
         </button>
       </div>
       <div style={{ maxHeight:120, overflowY:'auto' }}>
-        {presets.length === 0 && <p style={{ fontSize:9, color:'var(--text3)', textAlign:'center', margin:'6px 0' }}>{td.presetNone}</p>}
+        {presets.length === 0 && <p style={{ fontSize:11, color:'var(--text3)', textAlign:'center', margin:'6px 0' }}>{td.presetNone}</p>}
         {presets.map(p => (
           <div key={p.name} style={{ display:'flex', alignItems:'center', gap:3, padding:'2px 0' }}>
-            <button onClick={()=>onLoad(p.style)} style={{ flex:1, textAlign:'left', fontSize:10,
+            <button onClick={()=>onLoad(p.style)} style={{ flex:1, textAlign:'left', fontSize:11,
               padding:'3px 5px', background:'var(--bg3)', border:'1px solid var(--border)',
               borderRadius:4, cursor:'pointer', color:'var(--text)',
               overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}
               title={td.presetLoadTitle(p.name)}>
               {p.name}
             </button>
-            <button onClick={()=>del(p.name)} style={{ fontSize:9, padding:'2px 5px',
-              background:'none', border:'1px solid #e05050', borderRadius:4,
-              cursor:'pointer', color:'#e05050', flexShrink:0 }}>✕</button>
+            <button onClick={()=>del(p.name)} style={{ fontSize:11, padding:'2px 5px',
+              background:'none', border:'1px solid var(--danger)', borderRadius:4,
+              cursor:'pointer', color:'var(--danger)', flexShrink:0 }}>✕</button>
           </div>
         ))}
       </div>
@@ -712,15 +712,15 @@ function DividerPhotoPickerModal({ assets, currentId, onSelect, onClose }) {
 
   return createPortal(
     <div
-      style={{ position:'fixed', inset:0, background:'rgba(0,0,0,0.88)', zIndex:9500,
+      style={{ position:'fixed', inset:0, background:'var(--scrim)', zIndex:9500,
         display:'flex', alignItems:'center', justifyContent:'center' }}
       onClick={e => e.target === e.currentTarget && onClose()}
     >
-      <div style={{ background:'var(--bg2)', borderRadius:12, padding:20, width:640,
+      <div style={{ background:'var(--bg2)', borderRadius:12, padding:20, width:640, maxWidth:'calc(100vw - 24px)',
         maxHeight:'80vh', display:'flex', flexDirection:'column', gap:10,
-        border:'1px solid var(--border)', boxShadow:'0 24px 80px rgba(0,0,0,0.7)' }}>
+        border:'1px solid var(--border)', boxShadow:'var(--shadow-lg)' }}>
         <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center' }}>
-          <h3 style={{ fontFamily:'var(--font-display)', fontWeight:300, fontSize:18, margin:0 }}>
+          <h3 style={{ fontFamily:'var(--font-body)', fontWeight:600, fontSize:18, margin:0 }}>
             {td.pickerTitle}
           </h3>
           <button onClick={onClose}
@@ -734,10 +734,10 @@ function DividerPhotoPickerModal({ assets, currentId, onSelect, onClose }) {
               <div key={a.id}
                 onClick={() => { onSelect(a.id); onClose() }}
                 style={{ cursor:'pointer', borderRadius:5, overflow:'hidden', aspectRatio:'1',
-                  border:`2px solid ${a.id === currentId ? '#4ac585' : 'transparent'}`,
+                  border:`2px solid ${a.id === currentId ? 'var(--success)' : 'transparent'}`,
                   transition:'border-color 0.12s' }}
-                onMouseEnter={e => e.currentTarget.style.borderColor = 'var(--gold)'}
-                onMouseLeave={e => e.currentTarget.style.borderColor = a.id === currentId ? '#4ac585' : 'transparent'}
+                onMouseEnter={e => e.currentTarget.style.borderColor = 'var(--accent)'}
+                onMouseLeave={e => e.currentTarget.style.borderColor = a.id === currentId ? 'var(--success)' : 'transparent'}
               >
                 <img src={`/api/thumb/${a.id}`} alt="" loading="lazy"
                   style={{ width:'100%', height:'100%', objectFit:'cover', display:'block' }}/>
@@ -861,7 +861,7 @@ export default function DividerEditor({ value, onChange, profile, albumInfo, can
 
       {/* ── Col 1: Canvas ── */}
       <div style={{ width:canvasW, flexShrink:0, display:'flex', flexDirection:'column', gap:4 }}>
-        <p className="text-xs text-muted" style={{ margin:0, fontSize:10 }}>
+        <p className="text-xs text-muted" style={{ margin:0, fontSize:11 }}>
           {td.dragHint}
         </p>
         <DividerCanvas
@@ -875,7 +875,7 @@ export default function DividerEditor({ value, onChange, profile, albumInfo, can
           onPhotoPan={handlePhotoPan}
           dividerMapUrl={dividerMapUrl}
         />
-        <p className="text-xs text-muted" style={{ margin:0, textAlign:'center', maxWidth:canvasW, fontSize:10 }}>
+        <p className="text-xs text-muted" style={{ margin:0, textAlign:'center', maxWidth:canvasW, fontSize:11 }}>
           {td.clickToSelect}
         </p>
       </div>
@@ -894,7 +894,7 @@ export default function DividerEditor({ value, onChange, profile, albumInfo, can
             <input type="color" value={ds.bg||'#13141a'}
               onChange={e => commit({ bg:e.target.value })}
               style={{ width:28, height:28, border:'none', cursor:'pointer', borderRadius:4 }}/>
-            <span className="text-xs text-muted" style={{ fontSize:10 }}>{ds.bg||'#13141a'}</span>
+            <span className="text-xs text-muted" style={{ fontSize:11 }}>{ds.bg||'#13141a'}</span>
           </div>
         </div>
 
@@ -902,17 +902,17 @@ export default function DividerEditor({ value, onChange, profile, albumInfo, can
         <div>
           <div style={{ display:'flex', alignItems:'center', gap:4, marginBottom:5 }}>
             <p className="form-label" style={{ fontSize:11, margin:0, flex:1 }}>{td.layersLabel}</p>
-            <button onClick={addLine} style={{ fontSize:10, padding:'2px 7px',
+            <button onClick={addLine} style={{ fontSize:11, padding:'2px 7px',
               background:'var(--bg3)', border:'1px solid var(--border)',
               borderRadius:4, cursor:'pointer', color:'var(--text)' }}>
               {td.addLine}
             </button>
-            <button onClick={addCustomText} style={{ fontSize:10, padding:'2px 7px',
+            <button onClick={addCustomText} style={{ fontSize:11, padding:'2px 7px',
               background:'var(--bg3)', border:'1px solid var(--border)',
               borderRadius:4, cursor:'pointer', color:'var(--text)' }}>
               {td.addText}
             </button>
-            <button onClick={addPhoto} style={{ fontSize:10, padding:'2px 7px',
+            <button onClick={addPhoto} style={{ fontSize:11, padding:'2px 7px',
               background:'var(--bg3)', border:'1px solid var(--border)',
               borderRadius:4, cursor:'pointer', color:'var(--text)' }}>
               {td.addPhoto}
@@ -946,11 +946,11 @@ export default function DividerEditor({ value, onChange, profile, albumInfo, can
                     padding:'5px 5px', borderRadius:5, cursor:'grab',
                     opacity: isDragging ? 0.35 : 1,
                     background: isDropTgt ? 'rgba(74,197,133,0.12)' : sel ? 'rgba(255,255,255,0.06)' : 'transparent',
-                    border: isDropTgt ? '1px solid #4ac585' : sel ? '1px solid var(--gold)' : '1px solid transparent',
+                    border: isDropTgt ? '1px solid var(--success)' : sel ? '1px solid var(--accent)' : '1px solid transparent',
                     userSelect:'none',
                   }}
                 >
-                  <span style={{ fontSize:10, color:'var(--text3)', flexShrink:0 }}>⠿</span>
+                  <span style={{ fontSize:11, color:'var(--text3)', flexShrink:0 }}>⠿</span>
                   {!isLine ? (
                     <input type="checkbox"
                       checked={enabled}
@@ -982,11 +982,11 @@ export default function DividerEditor({ value, onChange, profile, albumInfo, can
             const url = URL.createObjectURL(blob)
             const a = document.createElement('a'); a.href=url; a.download='divider_style.json'; a.click()
             URL.revokeObjectURL(url)
-          }} style={{ flex:1, fontSize:9, padding:'3px 0', background:'var(--bg3)',
+          }} style={{ flex:1, fontSize:11, padding:'3px 0', background:'var(--bg3)',
             border:'1px solid var(--border)', borderRadius:4, cursor:'pointer', color:'var(--text3)' }}>
             {td.exportJson}
           </button>
-          <label style={{ flex:1, fontSize:9, padding:'3px 0', background:'var(--bg3)',
+          <label style={{ flex:1, fontSize:11, padding:'3px 0', background:'var(--bg3)',
             border:'1px solid var(--border)', borderRadius:4, cursor:'pointer', color:'var(--text3)',
             display:'flex', alignItems:'center', justifyContent:'center' }}>
             {td.importJson}
@@ -1013,7 +1013,7 @@ export default function DividerEditor({ value, onChange, profile, albumInfo, can
         {(selEl || selLine) ? (
           <div style={{ padding:8, background:'var(--bg3)', borderRadius:7,
             border:'1px solid var(--border)' }}>
-            <p style={{ fontSize:10, color:'var(--text3)', fontFamily:'var(--font-mono)', margin:'0 0 7px' }}>
+            <p style={{ fontSize:11, color:'var(--text3)', fontFamily:'var(--font-body)', margin:'0 0 7px' }}>
               {selEl ? selMeta?.label : td.lineOrientFull(selLine?.orientation)}
             </p>
             {selEl && !selMeta?.block && (
@@ -1030,7 +1030,7 @@ export default function DividerEditor({ value, onChange, profile, albumInfo, can
           </div>
         ) : (
           <div style={{ padding:'12px 8px' }}>
-            <p className="text-xs text-muted" style={{ fontSize:10, margin:0 }}>
+            <p className="text-xs text-muted" style={{ fontSize:11, margin:0 }}>
               {td.selectHint}
             </p>
           </div>
@@ -1077,7 +1077,7 @@ export function DividerEditorModal({ value, onChange, onClose, profile, albumInf
   return createPortal(
     <>
       <div
-        style={{ position:'fixed', inset:0, background:'rgba(0,0,0,0.75)', zIndex:9100 }}
+        style={{ position:'fixed', inset:0, background:'var(--scrim)', zIndex:9100 }}
         onClick={onClose}
         onWheel={e => e.stopPropagation()}
       />
@@ -1089,14 +1089,14 @@ export function DividerEditorModal({ value, onChange, onClose, profile, albumInf
           height: size.h ? size.h : undefined,
           maxHeight: size.h ? undefined : '93vh',
           background:'var(--bg2)', border:'1px solid var(--border)',
-          borderRadius:12, boxShadow:'0 24px 80px rgba(0,0,0,0.7)',
+          borderRadius:12, boxShadow:'var(--shadow-lg)',
           zIndex:9101, display:'flex', flexDirection:'column', overflow:'hidden',
         }}
         onWheel={e => e.stopPropagation()}
       >
         <div style={{ padding:'13px 18px', borderBottom:'1px solid var(--border)',
           display:'flex', justifyContent:'space-between', alignItems:'center', flexShrink:0 }}>
-          <h3 style={{ fontFamily:'var(--font-display)', fontWeight:300, fontSize:17, margin:0 }}>
+          <h3 style={{ fontFamily:'var(--font-body)', fontWeight:600, fontSize:17, margin:0 }}>
             {modalTitle || td.styleModalTitle}
           </h3>
           <div style={{ display:'flex', gap:8 }}>

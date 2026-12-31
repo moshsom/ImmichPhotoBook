@@ -88,8 +88,8 @@ export default function PhotoSlot({ item, slotW, slotH, transform, photoAR,
         <div title="Proporzioni foto non corrispondono allo slot — clicca ⋮ → Riposiziona per regolare"
           style={{position:'absolute',top:4,left:4,
           background:'rgba(220,70,70,0.88)',color:'white',
-          fontSize:9,padding:'2px 6px',borderRadius:4,
-          fontFamily:'var(--font-mono)',pointerEvents:'auto',zIndex:12,lineHeight:1.4,cursor:'default'}}>
+          fontSize:11,padding:'2px 6px',borderRadius:4,
+          fontFamily:'var(--font-body)',pointerEvents:'auto',zIndex:12,lineHeight:1.4,cursor:'default'}}>
           ↕↔
         </div>
       )}
@@ -105,7 +105,7 @@ export default function PhotoSlot({ item, slotW, slotH, transform, photoAR,
               style={{background:'var(--bg3)',border:'1px solid var(--border)',color:'var(--text)',
                 width:24,height:24,borderRadius:4,cursor:'pointer',fontSize:15,lineHeight:1,
                 display:'flex',alignItems:'center',justifyContent:'center'}}>−</button>
-            <span style={{fontSize:10,fontFamily:'var(--font-mono)',color:'#ddd',minWidth:34,textAlign:'center'}}>
+            <span style={{fontSize:11,fontFamily:'var(--font-body)',color:'#ddd',minWidth:34,textAlign:'center'}}>
               {Math.round((transform?.zoom||1)*100)}%
             </span>
             <button onMouseDown={e=>e.stopPropagation()} onClick={()=>adjustZoom(0.15)}
@@ -119,13 +119,13 @@ export default function PhotoSlot({ item, slotW, slotH, transform, photoAR,
               onClick={()=>onResetTransform?.(originalTransform)}
               {...{title:tp.resetZoom}}
               style={{background:'rgba(0,0,0,0.72)',border:'1px solid rgba(255,255,255,0.18)',
-                color:'#ccc',fontSize:10,padding:'3px 8px',borderRadius:4,cursor:'pointer'}}>
+                color:'#ccc',fontSize:11,padding:'3px 8px',borderRadius:4,cursor:'pointer'}}>
               ↺
             </button>
             <button onMouseDown={e=>e.stopPropagation()} onClick={onExitEdit}
               {...{title:tp.doneZoom}}
-              style={{background:'var(--gold)',border:'none',color:'#0a0a0c',
-                fontSize:10,padding:'3px 8px',borderRadius:4,cursor:'pointer',fontWeight:700}}>
+              style={{background:'var(--accent)',border:'none',color:'var(--on-accent)',
+                fontSize:11,padding:'3px 8px',borderRadius:4,cursor:'pointer',fontWeight:700}}>
               ✓
             </button>
           </div>

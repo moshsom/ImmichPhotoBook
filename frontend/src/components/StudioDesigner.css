@@ -1,16 +1,16 @@
-.designer-overlay{position:fixed;inset:0;z-index:10000;background:#090b10bd;display:flex;align-items:center;justify-content:center;padding:16px;backdrop-filter:blur(5px)}
-.designer-modal{display:flex;flex-direction:column;max-width:1040px;width:100%;max-height:92vh;background:var(--bg2);color:var(--text);border:1px solid var(--border);border-radius:14px;box-shadow:0 24px 90px #0008;overflow:hidden}
+.designer-overlay{position:fixed;inset:0;z-index:10000;background:var(--scrim);display:flex;align-items:center;justify-content:center;padding:16px}
+.designer-modal{display:flex;flex-direction:column;max-width:1040px;width:100%;max-height:92vh;background:var(--bg2);color:var(--text);border:1px solid var(--border);border-radius:14px;box-shadow:var(--shadow-lg);overflow:hidden}
 .designer-header,.designer-footer{display:flex;align-items:center;gap:12px;justify-content:space-between;padding:14px 20px;flex-shrink:0}
 .designer-header{border-bottom:1px solid var(--border)}.designer-header h2{margin:0;font-size:22px}.designer-header p{margin:4px 0 0;color:var(--text3);font-size:12px}
 .designer-body{display:grid;grid-template-columns:minmax(210px,270px) minmax(0,1fr);min-height:0;overflow:auto}
 .designer-controls{display:flex;flex-direction:column;gap:11px;padding:16px;border-right:1px solid var(--border)}
-.designer-controls label{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:600}
-.designer-controls select,.designer-controls textarea{padding:8px;box-sizing:border-box;width:100%;min-width:0;background:var(--bg3);color:var(--text);border:1px solid var(--border);border-radius:6px;font:inherit}
-.designer-hint{font-size:11px;color:var(--text3);line-height:1.4}
-.designer-error{color:#ff8e8e;font-size:12px}
+.designer-controls label{display:flex;flex-direction:column;gap:5px;font-size:14px;font-weight:550}
+.designer-controls select,.designer-controls textarea{padding:8px;box-sizing:border-box;width:100%;min-width:0;background:var(--bg);color:var(--text);border:1px solid var(--border-strong);border-radius:var(--radius);font:inherit}
+.designer-hint{font-size:12px;color:var(--text3);line-height:1.4}
+.designer-error{color:var(--danger);font-size:12px}
 .designer-presets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
-.designer-presets button{display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:10px;cursor:pointer;border-radius:5px;border:1px solid #8885;min-height:52px;padding:5px;gap:3px}
-.designer-presets button[aria-pressed=true]{outline:2px solid var(--gold);outline-offset:1px}
+.designer-presets button{display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:12px;cursor:pointer;border-radius:5px;border:1px solid #8885;min-height:52px;padding:5px;gap:3px}
+.designer-presets button[aria-pressed=true]{outline:2px solid var(--accent);outline-offset:1px}
 .designer-swatches{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .designer-swatches input{width:100%;height:32px;background:var(--bg3);border:1px solid var(--border);border-radius:5px}
 .designer-controls .designer-check{display:flex;flex-direction:row;gap:8px;align-items:center;font-weight:400}
@@ -20,7 +20,7 @@
 .designer-comparisons{display:flex;flex-direction:column;gap:13px}
 .designer-comparison{background:var(--bg3);padding:10px;border-radius:8px;border:1px solid var(--border);font-size:12px}
 .designer-pair{display:flex;gap:14px;flex-wrap:wrap;justify-content:center;margin-top:8px}
-.designer-pair>div{display:flex;flex-direction:column;align-items:center;gap:5px;color:var(--text3);font-size:11px}
-.designer-paper{position:relative;overflow:hidden;box-shadow:0 4px 14px #0005;flex-shrink:0}
+.designer-pair>div{display:flex;flex-direction:column;align-items:center;gap:5px;color:var(--text3);font-size:12px}
+.designer-paper{position:relative;overflow:hidden;box-shadow:var(--shadow);flex-shrink:0}
 .designer-footer{border-top:1px solid var(--border);flex-wrap:wrap}.designer-footer>span{flex:1;min-width:180px}
 @media(max-width:700px){.designer-overlay{padding:6px}.designer-body{display:flex;flex-direction:column}.designer-controls{border-right:0;border-bottom:1px solid var(--border)}.designer-pair{gap:8px}.designer-header,.designer-footer{padding:12px}}

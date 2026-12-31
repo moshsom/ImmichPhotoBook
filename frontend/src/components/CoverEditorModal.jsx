@@ -47,15 +47,15 @@ function SpinePreview({ spine, albumName, albumYear }) {
   const allItems = [
     s.title_enabled !== false && albumName
       ? { pos: s.title_pos || 'center', text: albumName, color: s.title_color||'#f0ede6',
-          sz: fz(s.title_size_pct, 2.5), font:'var(--font-display, Georgia, serif)', ls:'0.04em' }
+          sz: fz(s.title_size_pct, 2.5), font:'var(--print-sans)', ls:'0.04em' }
       : null,
     s.subtitle_enabled && albumName
       ? { pos: s.subtitle_pos || 'center', text: '— sottotitolo —', color: s.subtitle_color||'#b8b0a0',
-          sz: fz(s.subtitle_size_pct, 1.8), font:'var(--font-body, sans-serif)', ls:'0.02em' }
+          sz: fz(s.subtitle_size_pct, 1.8), font:'var(--print-sans)', ls:'0.02em' }
       : null,
     s.year_enabled !== false && albumYear
       ? { pos: s.year_pos || 'center', text: albumYear, color: s.year_color||'#d4aa5a',
-          sz: fz(s.year_size_pct, 1.5), font:'var(--font-mono, monospace)', ls:0 }
+          sz: fz(s.year_size_pct, 1.5), font:'var(--print-mono)', ls:0 }
       : null,
     s.custom_text_enabled && s.custom_text
       ? { pos: s.custom_text_pos || 'center', text: s.custom_text, color: s.custom_text_color||'#fff',
@@ -77,8 +77,8 @@ function SpinePreview({ spine, albumName, albumYear }) {
 
   return (
     <div style={{ width:'100%', height:BAR_H, background:bg, borderRadius:4, overflow:'hidden',
-      display:'flex', alignItems:'stretch', boxShadow:'0 4px 20px rgba(0,0,0,0.45)',
-      outline: rot180 ? '1px dashed rgba(212,170,90,0.4)' : 'none' }}>
+      display:'flex', alignItems:'stretch', boxShadow:'var(--shadow)',
+      outline: rot180 ? '1px dashed rgba(21,93,69,0.4)' : 'none' }}>
       {/* Left zone = testa */}
       <div style={{ flex:1, display:'flex', alignItems:'center', justifyContent:'flex-start',
         padding:'0 12px', gap:8, overflow:'hidden', minWidth:0 }}>
@@ -109,10 +109,10 @@ function SpineEditor({ value, onChange, albumName, albumYear, spineWidthMm, numP
     <div style={{ display:'flex', gap:2, flexShrink:0 }}>
       {[['top', ce.posTop],['center', ce.posCenter],['bottom', ce.posBottom]].map(([v, lbl]) => (
         <button key={v} onClick={() => set(posKey, v)}
-          style={{ padding:'2px 6px', fontSize:9, borderRadius:4, cursor:'pointer',
-            border:`1px solid ${(currentPos||'center')===v ? 'var(--gold)' : 'var(--border)'}`,
-            background:(currentPos||'center')===v ? 'var(--gold-dim)' : 'var(--bg3)',
-            color:(currentPos||'center')===v ? 'var(--gold)' : 'var(--text3)' }}>
+          style={{ padding:'2px 6px', fontSize:11, borderRadius:4, cursor:'pointer',
+            border:`1px solid ${(currentPos||'center')===v ? 'var(--accent)' : 'var(--border)'}`,
+            background:(currentPos||'center')===v ? 'var(--accent-soft)' : 'var(--bg3)',
+            color:(currentPos||'center')===v ? 'var(--accent)' : 'var(--text3)' }}>
           {lbl}
         </button>
       ))}
@@ -140,7 +140,7 @@ function SpineEditor({ value, onChange, albumName, albumYear, spineWidthMm, numP
         </div>
         {en && (
           <div style={{ display:'flex', gap:8, alignItems:'center', flexWrap:'wrap' }}>
-            <label className="text-xs text-muted" style={{ fontSize:10 }}>{ce.sizeLabel}</label>
+            <label className="text-xs text-muted" style={{ fontSize:11 }}>{ce.sizeLabel}</label>
             <input type="number" className="form-input" style={{ width:90, fontSize:11 }}
               min={0.5} max={6} step={0.1} value={sp[sizeKey]||2.0}
               onChange={e => set(sizeKey, +e.target.value||2.0)}/>
@@ -156,20 +156,20 @@ function SpineEditor({ value, onChange, albumName, albumYear, spineWidthMm, numP
     <div style={{ display:'flex', flexDirection:'column', gap:16 }}>
       {/* Horizontal preview at top */}
       <div>
-        <p className="text-xs text-muted" style={{ margin:'0 0 6px', fontSize:10 }}>
+        <p className="text-xs text-muted" style={{ margin:'0 0 6px', fontSize:11 }}>
           {ce.previewLabel(spineWidthMm, numPages)}
         </p>
         <SpinePreview spine={sp} albumName={albumName} albumYear={albumYear}/>
         <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginTop:3 }}>
-          <span style={{ fontSize:9, color:'var(--text3)' }}>{ce.headLabel}</span>
+          <span style={{ fontSize:11, color:'var(--text3)' }}>{ce.headLabel}</span>
           <button onClick={() => set('spine_rotate_180', !sp.spine_rotate_180)}
-            style={{ padding:'2px 8px', fontSize:9, borderRadius:4, cursor:'pointer',
-              border:`1px solid ${sp.spine_rotate_180 ? 'var(--gold)' : 'var(--border)'}`,
-              background: sp.spine_rotate_180 ? 'var(--gold-dim)' : 'var(--bg3)',
-              color: sp.spine_rotate_180 ? 'var(--gold)' : 'var(--text3)' }}>
+            style={{ padding:'2px 8px', fontSize:11, borderRadius:4, cursor:'pointer',
+              border:`1px solid ${sp.spine_rotate_180 ? 'var(--accent)' : 'var(--border)'}`,
+              background: sp.spine_rotate_180 ? 'var(--accent-soft)' : 'var(--bg3)',
+              color: sp.spine_rotate_180 ? 'var(--accent)' : 'var(--text3)' }}>
             ↻ 180°
           </button>
-          <span style={{ fontSize:9, color:'var(--text3)' }}>{ce.footLabel}</span>
+          <span style={{ fontSize:11, color:'var(--text3)' }}>{ce.footLabel}</span>
         </div>
       </div>
 
@@ -182,7 +182,7 @@ function SpineEditor({ value, onChange, albumName, albumYear, spineWidthMm, numP
             <input type="color" value={sp.bg||'#0a0a0e'}
               onChange={e => set('bg', e.target.value)}
               style={{ width:28, height:28, border:'none', cursor:'pointer', borderRadius:4 }}/>
-            <span className="text-xs text-muted" style={{ fontSize:10 }}>{sp.bg||'#0a0a0e'}</span>
+            <span className="text-xs text-muted" style={{ fontSize:11 }}>{sp.bg||'#0a0a0e'}</span>
           </div>
         </div>
 
@@ -220,7 +220,7 @@ function SpineEditor({ value, onChange, albumName, albumYear, spineWidthMm, numP
                 maxLength={80}
                 style={{ fontSize:12 }}/>
               <div style={{ display:'flex', gap:8, alignItems:'center', flexWrap:'wrap' }}>
-                <label className="text-xs text-muted" style={{ fontSize:10 }}>{ce.sizeLabel}</label>
+                <label className="text-xs text-muted" style={{ fontSize:11 }}>{ce.sizeLabel}</label>
                 <input type="number" className="form-input" style={{ width:90, fontSize:11 }}
                   min={0.5} max={5} step={0.1} value={sp.custom_text_size_pct||1.8}
                   onChange={e => set('custom_text_size_pct', +e.target.value||1.8)}/>
@@ -291,7 +291,7 @@ export default function CoverEditorModal({
 
   return createPortal(
     <>
-      <div style={{ position:'fixed', inset:0, background:'rgba(0,0,0,0.75)', zIndex:9200 }}
+      <div style={{ position:'fixed', inset:0, background:'var(--scrim)', zIndex:9200 }}
         onClick={onClose} onWheel={e => e.stopPropagation()}/>
       <div ref={modalRef}
         style={{
@@ -300,7 +300,7 @@ export default function CoverEditorModal({
           height: size.h ? size.h : undefined,
           maxHeight: size.h ? undefined : '93vh',
           background:'var(--bg2)', border:'1px solid var(--border)',
-          borderRadius:12, boxShadow:'0 24px 80px rgba(0,0,0,0.7)',
+          borderRadius:12, boxShadow:'var(--shadow-lg)',
           zIndex:9201, display:'flex', flexDirection:'column', overflow:'hidden',
         }}
         onWheel={e => e.stopPropagation()}>
@@ -308,7 +308,7 @@ export default function CoverEditorModal({
         {/* Header */}
         <div style={{ padding:'12px 18px', borderBottom:'1px solid var(--border)',
           display:'flex', alignItems:'center', gap:14, flexShrink:0, flexWrap:'wrap' }}>
-          <h3 style={{ fontFamily:'var(--font-display)', fontWeight:300, fontSize:17, margin:0, marginRight:'auto' }}>
+          <h3 style={{ fontFamily:'var(--font-body)', fontWeight:600, fontSize:17, margin:0, marginRight:'auto' }}>
             {ce.title}
           </h3>
           {/* Tab bar */}

@@ -8,7 +8,7 @@ import LogViewer from '../components/LogViewer'
 import { DividerCanvas, DividerEditorModal, migrateDividerStyle } from '../components/DividerEditor'
 import ExportModal from '../components/ExportModal'
 import StudioDesigner from '../components/StudioDesigner'
-import { isDesignable } from '../utils/studioDesign'
+import { isDesignable, keepBookStyle } from '../utils/studioDesign'
 import ProjectModal from '../components/ProjectModal'
 import RecalcMenu from '../components/RecalcMenu'
 import { getPageDims, marginsForPage, slotRect, isMismatch, photoStyle } from '../utils/pageGeometry'
@@ -17,10 +17,14 @@ import PhotoPickerModal from '../components/preview/PhotoPickerModal'
 import AlbumPanel from '../components/preview/AlbumPanel'
 import EditablePage, { autoNameSlots } from '../components/preview/EditablePage'
 import CoverSpreadPage from '../components/preview/CoverSpreadPage'
-import { BlankPage, makeBlankPage, ensureEvenPages } from '../components/preview/BlankPage'
+import { ensureEvenPages } from '../components/preview/blankPage'
+import FlowSteps from '../components/FlowSteps'
+import Icon from '../components/Icon'
 import SpineStrip from '../components/preview/SpineStrip'
 import { useDocumentHistory } from '../utils/useDocumentHistory.js'
 import { clearCrop, setCrop, updateDocumentLayout } from '../utils/documentHistory.js'
+
+const isPhone = () => window.matchMedia('(max-width: 860px)').matches
 
 // ── Main ──────────────────────────────────────────────────────────────────────
 export default function PreviewPage({ devTools = false }) {
@@ -45,6 +49,8 @@ export default function PreviewPage({ devTools = false }) {
   const [projectModal,setProjectModal]=useState(null)  // null | 'save' | 'load'
   const [lastAutoSave,setLastAutoSave]=useState(null)
   const autoSaveTimerRef = useRef(null)
+  const tpRef = useRef(tp)
+  tpRef.current = tp
   const [profileMismatch,setProfileMismatch]=useState(null)   // {apiProfile, changes:{margini,formato}}
   const [profileApply,setProfileApply]=useState({margini:true,formato:false})
   const liveLayoutRef = useRef(null)
@@ -52,9 +58,9 @@ export default function PreviewPage({ devTools = false }) {
   const livePageRef = useRef(null)
   const recalcBtnRef = useRef(null)
   const sidebarListRef = useRef(null)
-  const [panelOpen,setPanelOpen]=useState(()=>{try{return JSON.parse(localStorage.getItem('pb_panelOpen'))??true}catch{return true}})
+  const [panelOpen,setPanelOpen]=useState(()=>{if(isPhone())return false;try{return JSON.parse(localStorage.getItem('pb_panelOpen'))??true}catch{return true}})
   const [draggedAsset,setDraggedAsset]=useState(null)
-  const [spreadView,setSpreadView]=useState(()=>{try{const v=localStorage.getItem('pb_spreadView');return v!==null?JSON.parse(v):true}catch{return true}})
+  const [spreadView,setSpreadView]=useState(()=>{if(isPhone())return false;try{const v=localStorage.getItem('pb_spreadView');return v!==null?JSON.parse(v):true}catch{return true}})
   const [viewZoom,setViewZoom]=useState(1.0)
   const zoomStep=0.10
   const zoomMin=0.3
@@ -65,7 +71,7 @@ export default function PreviewPage({ devTools = false }) {
   const [pageScaleBase,setPageScaleBase]=useState(0.8)   // single-page auto-fit scale
   const [spreadScaleBase,setSpreadScaleBase]=useState(0.6) // two-page spread auto-fit scale
   const [sidebarDrag,setSidebarDrag]=useState(null)
-  const [leftSidebarOpen,setLeftSidebarOpen]=useState(true)
+  const [leftSidebarOpen,setLeftSidebarOpen]=useState(()=>!isPhone())
   const [coverEditOpen,setCoverEditOpen]=useState(false)  // false | tab-index 0-4
   const [exportModalOpen,setExportModalOpen]=useState(false)
   const [designerOpen,setDesignerOpen]=useState(false)
@@ -164,7 +170,7 @@ export default function PreviewPage({ devTools = false }) {
       const lo = liveLayoutRef.current
       if (!lo) return
       const pid  = sessionStorage.getItem('photobook_project_id')
-      const pname = sessionStorage.getItem('photobook_project_name') || `Bozza — ${lo.album?.albumName || 'progetto'}`
+      const pname = sessionStorage.getItem('photobook_project_name') || tpRef.current.draftName(lo.album?.albumName)
       const payload = {
         name: pname,
         album: lo.album,
@@ -200,7 +206,7 @@ export default function PreviewPage({ devTools = false }) {
     if(!rect.width||!rect.height) return
     const [pw,ph]=getPageDims(layout?.profile)
     const availW=Math.max(80,rect.width-16)
-    const availH=Math.max(80,rect.height-52)
+    const availH=Math.max(80,rect.height-100)
     setPageScaleBase(Math.max(0.05,Math.min(availW/pw,availH/ph)))
     setSpreadScaleBase(Math.max(0.05,Math.min((availW-12)/(2*pw),availH/ph)))
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -369,11 +375,12 @@ export default function PreviewPage({ devTools = false }) {
     // Add a blank page with the first available page type (or single slot)
     const profile = layout?.profile || {}
     const pts = profile.page_types || []
-    const defaultPT = pts[0] || {id:'blank',label:'Vuota',slots:[{x:0,y:0,w:100,h:100}]}
+    const defaultPT = pts[0] || {id:'blank',label:'',slots:[{x:0,y:0,w:100,h:100}]}
     const newPage = {
       page_type_id: defaultPT.id,
       page_type: defaultPT,
-      items: defaultPT.slots.map(slot=>({slot,item:null}))
+      items: defaultPT.slots.map(slot=>({slot,item:null})),
+      ...(layout.pages[afterIdx]?._studio_theme?{_studio_theme:layout.pages[afterIdx]._studio_theme}:{}),
     }
     setLayout(prev=>{
       const pages=[...prev.pages]
@@ -418,7 +425,7 @@ export default function PreviewPage({ devTools = false }) {
 
   const doAddMap = useCallback(async(pageIdx, slotIdx, nPages) => {
     const allLocations = layout?.locations || []
-    if (!allLocations.length) { alert('Nessun dato GPS disponibile per questo album'); return }
+    if (!allLocations.length) { showToast(tp.mapNoData,'warning'); setMapPickerSlot(null); return }
     const locations = (nPages === 'all' || isNaN(parseInt(nPages)))
       ? allLocations
       : allLocations.slice(0, Math.max(1, Math.min(parseInt(nPages) * 5, allLocations.length)))
@@ -433,7 +440,7 @@ export default function PreviewPage({ devTools = false }) {
         return {...prev, pages}
       })
       setHasChanges(true)
-    } catch(e) { alert('Errore generazione mappa: ' + e.message) }
+    } catch(e) { showToast(tp.mapError(e.message),'error') }
     setMapPickerSlot(null)
   },[layout])
 
@@ -590,7 +597,7 @@ export default function PreviewPage({ devTools = false }) {
       })
 
       // Interleave: mantieni le pagine protette nelle loro posizioni originali
-      const newRecalcPages=(r.data.pages||[]).map(pg=>({...pg,items:pg.items||[]}))
+      const newRecalcPages=keepBookStyle((r.data.pages||[]).map(pg=>({...pg,items:pg.items||[]})),layout.pages)
       let rIdx=0
       const newRestPages=[]
       for(const pg of restPages){
@@ -621,7 +628,7 @@ export default function PreviewPage({ devTools = false }) {
       const r=await axios.post('/api/layout/recalculate',{photo_items:photoItems,profile_id:layout.profile.id})
       setLayout(prev=>{
         const pages=[...prev.pages]
-        pages.splice(currentPage,1,...r.data.pages)
+        pages.splice(currentPage,1,...keepBookStyle(r.data.pages,prev.pages))
         return {...prev,pages}
       })
       showToast(tp.recalcToasts.thisPage,'success')
@@ -639,7 +646,7 @@ export default function PreviewPage({ devTools = false }) {
       const r=await axios.post('/api/layout/recalculate',{photo_items:photoItems,profile_id:layout.profile.id})
       setLayout(prev=>{
         const locked=prev.pages.slice(0,fromIdx)
-        return {...prev,pages:[...locked,...r.data.pages],page_logs:null}
+        return {...prev,pages:[...locked,...keepBookStyle(r.data.pages,prev.pages)],page_logs:null}
       })
       showToast(tp.recalcToasts.compress,'success')
     }catch{showToast(tp.recalcToasts.recalcError,'error')}
@@ -653,7 +660,7 @@ export default function PreviewPage({ devTools = false }) {
     try{
       const photoItems=collectPhotos(layout.pages,0)
       const r=await axios.post('/api/layout/recalculate',{photo_items:photoItems,profile_id:layout.profile.id})
-      setLayout(prev=> ({...prev,pages:r.data.pages,page_logs:null}))
+      setLayout(prev=> ({...prev,pages:keepBookStyle(r.data.pages,prev.pages),page_logs:null}))
       setHasChanges(false);setCurrentPage(0)
       showToast(tp.recalcToasts.all,'success')
     }catch{showToast(tp.recalcToasts.recalcError,'error')}
@@ -670,16 +677,14 @@ export default function PreviewPage({ devTools = false }) {
       pref: 'any',
       slots: slots.map(s => ({...s})),
     }
-    const updatedProfile = {
-      ...layout.profile,
-      page_types: [...(layout.profile.page_types || []), newPT],
-    }
     try {
-      await axios.put(`/api/profiles/${layout.profile.id}`, updatedProfile)
-      setLayout(prev => ({ ...prev, profile: updatedProfile }))
-      showToast(`Layout "${newPT.label}" salvato nel profilo`, 'success')
+      // Add only the layout. This book's own cover and style must not leak into the shared print format.
+      const { data: saved } = await axios.get(`/api/profiles/${layout.profile.id}`)
+      await axios.put(`/api/profiles/${layout.profile.id}`, { ...saved, page_types: [...(saved.page_types || []), newPT] })
+      setLayout(prev => ({ ...prev, profile: { ...prev.profile, page_types: [...(prev.profile.page_types || []), newPT] } }))
+      showToast(tp.layoutSaved(newPT.label), 'success')
     } catch {
-      showToast('Errore salvataggio layout', 'error')
+      showToast(tp.layoutSaveError, 'error')
     }
   }
 
@@ -719,6 +724,8 @@ export default function PreviewPage({ devTools = false }) {
         profile_id:layout.profile.id,
         pages:layout.pages,
         locations:layout.locations||[],
+        date_range:layout.album.dateRange||'',
+        count_label:t.divider.defaultPhotoCount(layout.album.assetCount||0),
         photo_transforms:photoTransforms,
         cover_override:coverOverride,
         profile_override:profileOverride,
@@ -728,7 +735,7 @@ export default function PreviewPage({ devTools = false }) {
       const url=URL.createObjectURL(r.data)
       const a=document.createElement('a');a.href=url
       const ext = format==='svg' ? '_svg.zip' : isCoverSeparate ? '_export.zip' : '.pdf'
-      a.download=`${layout.album.albumName||'fotolibro'}${ext}`
+      a.download=`${layout.album.albumName||'photobook'}${ext}`
       a.click(); URL.revokeObjectURL(url)
       const printWarnings=Number(r.headers['x-print-warnings']||0)
       showToast((format==='svg'?tp.svgDownloaded:tp.pdfDownloaded)+(printWarnings?' · '+printWarnings+' '+t.printPreflight.warnings:''),
@@ -761,8 +768,8 @@ export default function PreviewPage({ devTools = false }) {
 
   if(!layout) return(
     <div className="empty-state" style={{padding:'80px 40px'}}>
-      <div className="icon">📖</div>
-      <h3>{tp.noLayout}</h3>
+      <Icon name="pages" size={32}/>
+      <h1>{tp.noLayout}</h1>
       <p>{tp.noLayoutHint}</p>
       <button className="btn btn-primary mt-4" onClick={()=>navigate('/albums')}>{tp.goToAlbums}</button>
     </div>
@@ -776,322 +783,135 @@ export default function PreviewPage({ devTools = false }) {
   const _isSpreadPage=spreadView&&currentPage>=0&&currentPage<pages.length
   const pageScale=Math.max(0.05,(_isSpreadPage?spreadScaleBase:pageScaleBase)*viewZoom)
 
+  const onBody = currentPage>=0 && currentPage<pages.length
+  const goPrev = () => {
+    if (spreadView && onBody) {
+      // Step back one pair. Page 0 stands alone opposite the inside cover.
+      const left = currentPage%2===0 ? currentPage-1 : currentPage
+      setCurrentPage(left===1 ? 0 : Math.max(-1,left-2))
+    } else setCurrentPage(p=>Math.max(-1,p-1))
+  }
+  const goNext = () => {
+    if (spreadView && onBody) {
+      const left = currentPage%2===0 ? currentPage-1 : currentPage
+      setCurrentPage(Math.min(pages.length,left+2))
+    } else setCurrentPage(p=>Math.min(pages.length,p+1))
+  }
+  const openPage = idx => { setCurrentPage(idx); if (isPhone()) setLeftSidebarOpen(false) }
+  const togglePages = () => setLeftSidebarOpen(o=>{ if(!o&&isPhone()) setPanelOpen(false); return !o })
+  const togglePhotos = () => {
+    if (isPhone()) { setLeftSidebarOpen(false); setPanelOpen(o=>!o); return }
+    setPanelOpen(o=>{ localStorage.setItem('pb_panelOpen',!o); return !o })
+  }
+  const setSpread = on => { setSpreadView(on); localStorage.setItem('pb_spreadView',String(on)) }
+  const showInPanel = aid => { setHighlightedAsset(aid); if (!panelOpen && !isPhone()) setPanelOpen(true) }
+  const locked = onBody && !!pages[currentPage]._studio_design_locked
+  const coverSwatch = side => {
+    const thumbH = Math.round(_ph*0.052), thumbW = Math.round(_pw*0.052)
+    const cover = migrateCoverConfig(profile?.cover,profile?.cover_style)
+    return <span className="thumb" style={{width:thumbW,height:thumbH,background:cover[side]?.bg||'#0a0a0e'}}/>
+  }
+  const bookmark = (idx,label,side) => (
+    <div className={`page-thumb-item${currentPage===idx?' active':''}`} role="button" tabIndex={0}
+      aria-current={currentPage===idx||undefined} onClick={()=>openPage(idx)}
+      onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();openPage(idx)}}}>
+      <span className="page-num"/>{coverSwatch(side)}<p>{label}</p>
+    </div>
+  )
+
   return(
-    <div style={{display:'flex',height:'100%',overflow:'hidden'}}>
+    <div className="editor">
+      <header className="editor-bar">
+        <div className="editor-title">
+          <h1>{album.albumName}</h1>
+          <p>{tp.pages(pages.length)} · {tp.photoCount(Object.keys(usageMap).length)}{lastAutoSave&&
+            ` · ${tp.autoSavedAt(lastAutoSave.toLocaleTimeString(t.albums.localeDateLocale,{hour:'2-digit',minute:'2-digit'}))}`}</p>
+        </div>
+        <FlowSteps current={exportModalOpen?'review':'edit'}
+          onStep={{photos:()=>navigate('/albums'),review:()=>setExportModalOpen(true)}}/>
+        <div className="editor-group" role="group" aria-label={tp.historyLabel}>
+          <button className="icon-btn" title={tp.undoHint} aria-label={tp.undoHint} disabled={!canUndo||historyBusy} onClick={runUndo}><Icon name="undo"/></button>
+          <button className="icon-btn" title={tp.redoHint} aria-label={tp.redoHint} disabled={!canRedo||historyBusy} onClick={runRedo}><Icon name="redo"/></button>
+        </div>
+        <button className="btn btn-ghost" disabled={historyBusy} title={t.studioDesigner.title} aria-label={t.studioDesigner.title} onClick={()=>setDesignerOpen(true)}>
+          <Icon name="design"/><span className="label">{t.studioDesigner.title}</span></button>
+        <button ref={recalcBtnRef} className="btn btn-ghost" aria-haspopup="menu" aria-expanded={recalcMenuOpen} title={tp.recalcBtn} aria-label={tp.recalcBtn}
+          disabled={recalculating} onClick={()=>setRecalcMenuOpen(o=>!o)}>
+          {recalculating?<span className="spinner"/>:<Icon name="refresh"/>}<span className="label">{recalculating?tp.recalcBusy:tp.recalcBtn}</span></button>
+        {recalcMenuOpen && !recalculating && (
+          <RecalcMenu anchorRef={recalcBtnRef} currentPage={currentPage} totalPages={pages.length} busy={recalculating}
+            onAction={handleRecalcAction} onClose={()=>setRecalcMenuOpen(false)}/>
+        )}
+        <button className="btn btn-ghost wide-only" title={tp.openProjectTitle2} aria-label={tp.openProjectTitle2} onClick={()=>setProjectModal('load')}>
+          <Icon name="folder"/><span className="label">{tp.openBtn}</span></button>
+        <button className="btn" title={tp.saveProjectTitle} aria-label={tp.saveProjectTitle} onClick={()=>setProjectModal('save')}>
+          <Icon name="save"/><span className="label">{tp.saveBtn}</span></button>
+        <button className="btn btn-primary keep-label" disabled={exporting} aria-label={tp.reviewBtn} onClick={()=>setExportModalOpen(true)}>
+          {exporting?<><span className="spinner"/>{tp.exporting}</>:<><span className="long">{tp.reviewBtn}</span><span className="short">{tp.exportBtn}</span></>}</button>
+      </header>
 
-      {/* ── Left sidebar: page list ── */}
-      <div className="preview-sidebar" style={{
-        width: leftSidebarOpen ? 200 : 38,
-        transition:'width 0.2s ease',
-        overflow:'hidden',
-        flexShrink:0,
-        position:'relative',
-      }}>
-        {/* Collapse toggle — always visible */}
-        <button
-          onClick={()=>setLeftSidebarOpen(o=>!o)}
-          title={leftSidebarOpen ? tp.collapseLeft : tp.expandLeft}
-          style={{
-            position:'absolute', right:0, top:'50%', transform:'translateY(-50%)',
-            width:16, height:48,
-            background:'var(--bg3)', border:'1px solid var(--border)', borderLeft:'none',
-            borderRadius:'0 5px 5px 0', cursor:'pointer', zIndex:10,
-            display:'flex', alignItems:'center', justifyContent:'center',
-            color:'var(--text3)', fontSize:12,
-          }}>
-          {leftSidebarOpen ? '‹' : '›'}
-        </button>
+      {profileMismatch && (
+        <div className="notice" style={{flexWrap:'wrap',paddingBlock:8}}>
+          <strong>{tp.mismatchTitle}</strong><span style={{flex:'1 1 220px'}}>{tp.mismatchText}</span>
+          {[['margini',tp.mismatchMargins],['formato',tp.mismatchFormat]].filter(([k])=>profileMismatch.changes[k]).map(([k,label])=>(
+            <label key={k} className="checkbox-label"><input type="checkbox" checked={profileApply[k]}
+              onChange={e=>setProfileApply(p=>({...p,[k]:e.target.checked}))}/>{label}</label>
+          ))}
+          <button className="btn btn-sm btn-primary" disabled={!profileApply.margini&&!profileApply.formato} onClick={applyProfileChanges}>{tp.apply}</button>
+          <button className="btn btn-sm" onClick={()=>setProfileMismatch(null)}>{tp.ignore}</button>
+        </div>
+      )}
 
-        {/* Full content — hidden when collapsed */}
-        {leftSidebarOpen && (<>
-        <div className="preview-sidebar-header">
-          <h3 style={{fontFamily:'var(--font-display)',fontWeight:300,fontSize:16,marginBottom:2}}>{album.albumName}</h3>
-          <p className="text-xs text-muted font-mono">{tp.pages(pages.length)} · {tp.photoCount(album.assetCount)}</p>
-          <p className="text-xs text-muted" style={{marginTop:2}}>{tp.keyboard}</p>
-          {/* Save / Load project */}
-          <div style={{display:'flex',gap:6,marginTop:8}}>
-            <button className="btn" style={{flex:1,fontSize:10,justifyContent:'center',padding:'6px 4px'}}
-              onClick={()=>setProjectModal('save')} title={tp.saveProjectTitle}>
-              {tp.saveBtn}
-            </button>
-            <button className="btn" style={{flex:1,fontSize:10,justifyContent:'center',padding:'6px 4px'}}
-              onClick={()=>setProjectModal('load')} title={tp.openProjectTitle2}>
-              {tp.openBtn}
-            </button>
+      <div className="editor-body">
+      {leftSidebarOpen && (
+        <nav className="editor-side" aria-label={tp.pagesPanel}>
+          <div ref={sidebarListRef} className="editor-pages">
+            {bookmark(-1,tp.panelFront,'front')}
+            {pages.map((page,idx)=>{
+              const items=page.items||[]
+              const photos=items.filter(i=>i.item?.type==='photo').length
+              const empty=items.filter(i=>!i.item).length
+              return (
+                <div key={idx} draggable role="button" tabIndex={0} aria-current={currentPage===idx||undefined}
+                  onDragStart={e=>{e.dataTransfer.setData('page-idx',String(idx));setSidebarDrag(idx)}}
+                  onDragEnd={()=>setSidebarDrag(null)}
+                  onDragOver={e=>{e.preventDefault();e.dataTransfer.dropEffect='move'}}
+                  onDrop={e=>{
+                    e.preventDefault()
+                    const fromIdx=parseInt(e.dataTransfer.getData('page-idx'),10)
+                    if(!isNaN(fromIdx)&&fromIdx!==idx) movePage(fromIdx,idx)
+                    setSidebarDrag(null)
+                  }}
+                  className={`page-thumb-item${currentPage===idx?' active':''}`}
+                  style={{opacity:sidebarDrag===idx?0.45:1}}
+                  onClick={()=>openPage(idx)} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();openPage(idx)}}}>
+                  <span className="page-num">{idx+1}</span>
+                  <span className="thumb"><MiniPage page={page} profile={profile} scale={0.052}/></span>
+                  <div style={{flex:1,minWidth:0}}>
+                    <p>{page._album_divider?page._album_info?.albumName||t.albums.multiAlbumCover:page._album_separator?t.albums.blankPage:tp.photoCount(photos)}</p>
+                    {empty>0&&<p>{tp.emptySlots(empty)}</p>}
+                    {page._studio_design_locked&&<p>{t.studioDesigner.locked}</p>}
+                  </div>
+                </div>
+              )
+            })}
+            {bookmark(pages.length,tp.panelBack,'back')}
           </div>
-          {lastAutoSave && (
-            <p style={{fontSize:9,color:'var(--text3)',textAlign:'center',marginTop:3,fontFamily:'var(--font-mono)'}}>
-              ⏱ {lastAutoSave.toLocaleTimeString(t.albums.localeDateLocale,{hour:'2-digit',minute:'2-digit'})}
-            </p>
-          )}
-          {/* Recalculate menu */}
-          <div style={{position:'relative',marginTop:8}}>
-            <button ref={recalcBtnRef} className="btn w-full" style={{fontSize:11,justifyContent:'space-between'}}
-              onClick={()=>setRecalcMenuOpen(o=>!o)} disabled={recalculating}>
-              <span>{recalculating?<><span className="spinner" style={{width:11,height:11}}/> {tp.recalcBusy}</>:tp.recalcBtn}</span>
-              <span style={{opacity:0.5,fontSize:10}}>{recalcMenuOpen?'▲':'▼'}</span>
-            </button>
-            {recalcMenuOpen && !recalculating && (
-              <RecalcMenu
-                anchorRef={recalcBtnRef}
-                currentPage={currentPage}
-                totalPages={layout?.pages?.length||0}
-                busy={recalculating}
-                onAction={handleRecalcAction}
-                onClose={()=>setRecalcMenuOpen(false)}
-              />
+          <div style={{padding:12,borderTop:'1px solid var(--border)'}}>
+            <button className="btn w-full" onClick={()=>addPage(pages.length-1)}><Icon name="plus"/>{tp.addPageEnd}</button>
+            {devTools && layout?.page_logs?.length > 0 && (
+              <button className="btn btn-ghost w-full mt-2" onClick={()=>setLogViewerOpen(true)}>{tp.logBtn}</button>
             )}
           </div>
-          {devTools && layout?.page_logs?.length > 0 && (
-            <button className="btn w-full" style={{fontSize:11,marginTop:6}}
-              onClick={()=>setLogViewerOpen(true)}>
-              {tp.logBtn}
-            </button>
-          )}
-        </div>
-        <div ref={sidebarListRef} style={{flex:1,overflowY:'auto',padding:'8px 8px 0'}}>
-          {/* Copertina fronte thumb */}
-          <div className={`page-thumb-item${currentPage===-1?' active':''}`} onClick={()=>setCurrentPage(-1)}
-            style={{outline:currentPage===-1?'2px solid #4ac585':'none',outlineOffset:'-2px'}}>
-            <span className="page-num">C</span>
-            {(()=>{
-              const [pw,ph]=getPageDims(profile)
-              const isL=profile?.orientation==='landscape'
-              const tw=isL?44:28, th=isL?28:40
-              const cover=migrateCoverConfig(layout.profile?.cover,layout.profile?.cover_style)
-              const bg=(cover.front||DEFAULT_COVER_FRONT).bg||'#0a0a0e'
-              return <div style={{width:tw,height:th,background:bg,borderRadius:2,flexShrink:0}}/>
-            })()}
-            <span className="text-xs text-muted">{tp.panelFront}</span>
-          </div>
-
-          {/* Page thumbs — draggable for reorder */}
-          {pages.map((page,idx)=>(
-            <div key={idx}
-              draggable
-              onDragStart={e=>{e.dataTransfer.setData('page-idx',String(idx));setSidebarDrag(idx)}}
-              onDragEnd={()=>setSidebarDrag(null)}
-              onDragOver={e=>{e.preventDefault();e.dataTransfer.dropEffect='move'}}
-              onDrop={e=>{
-                e.preventDefault()
-                const fromIdx=parseInt(e.dataTransfer.getData('page-idx'),10)
-                if(!isNaN(fromIdx)&&fromIdx!==idx) movePage(fromIdx,idx)
-                setSidebarDrag(null)
-              }}
-              className={`page-thumb-item${currentPage===idx?' active':''}`}
-              style={{
-                opacity: sidebarDrag===idx ? 0.45 : 1,
-                cursor:'grab',
-                outline: currentPage===idx ? '2px solid #4ac585' : 'none',
-                outlineOffset: '-2px',
-              }}
-              onClick={()=>setCurrentPage(idx)}>
-              <span className="page-num">{idx+1}</span>
-              <MiniPage page={page} profile={profile} scale={0.052}/>
-              <div style={{flex:1,minWidth:0}}>
-                <p className="text-xs" style={{color:'var(--text2)',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>
-                  {page.page_type?.label||tp.pageFallback}
-                </p>
-                <p className="text-xs text-muted">
-                  {(page.items||[]).filter(i=>i.item?.type==='photo').length}📷 {(page.items||[]).filter(i=>i.item?.type==='caption').length}💬 {(page.items||[]).filter(i=>!i.item).length}○
-                </p>
-              </div>
-              {/* Per-page actions */}
-              <div style={{display:'flex',flexDirection:'column',gap:2,flexShrink:0}}>
-                <button
-                  title={tp.addPageHint}
-                  onClick={e=>{e.stopPropagation();addPage(idx)}}
-                  style={{width:16,height:16,background:'none',border:'1px solid var(--border)',
-                    borderRadius:3,cursor:'pointer',fontSize:10,color:'var(--text3)',lineHeight:1,
-                    display:'flex',alignItems:'center',justifyContent:'center'}}>+</button>
-                {pages.length>1&&(
-                  <button
-                    title={tp.removePageHint}
-                    onClick={e=>{e.stopPropagation();removePage(idx)}}
-                    style={{width:16,height:16,background:'none',border:'1px solid var(--border)',
-                      borderRadius:3,cursor:'pointer',fontSize:10,color:'#e05050',lineHeight:1,
-                      display:'flex',alignItems:'center',justifyContent:'center'}}>×</button>
-                )}
-              </div>
-            </div>
-          ))}
-
-          {/* Add page at end */}
-          <div
-            style={{margin:'6px 0 6px',padding:'6px 8px',borderRadius:6,border:'1px dashed var(--border)',
-              cursor:'pointer',display:'flex',alignItems:'center',gap:6,
-              color:'var(--text3)',fontSize:11,
-            }}
-            onClick={()=>addPage(pages.length-1)}
-            onMouseEnter={e=>e.currentTarget.style.borderColor='var(--gold)'}
-            onMouseLeave={e=>e.currentTarget.style.borderColor='var(--border)'}>
-            <span style={{fontSize:14}}>+</span>
-            <span>{tp.addPageHint}</span>
-          </div>
-
-          {/* Quarta di copertina thumb */}
-          <div className={`page-thumb-item${currentPage===pages.length?' active':''}`}
-            onClick={()=>setCurrentPage(pages.length)}
-            style={{marginBottom:8,outline:currentPage===pages.length?'2px solid #4ac585':'none',outlineOffset:'-2px'}}>
-            <span className="page-num">Q</span>
-            {(()=>{
-              const [pw,ph]=getPageDims(profile)
-              const isL=profile?.orientation==='landscape'
-              const tw=isL?44:28, th=isL?28:40
-              const cover=migrateCoverConfig(layout.profile?.cover,layout.profile?.cover_style)
-              const bg=(cover.back||DEFAULT_COVER_BACK).bg||'#0a0a0e'
-              return <div style={{width:tw,height:th,background:bg,borderRadius:2,flexShrink:0}}/>
-            })()}
-            <span className="text-xs text-muted">{tp.panelBack}</span>
-          </div>
-        </div>
-        <div style={{padding:'8px 12px',borderTop:'1px solid var(--border)',flexShrink:0}}>
-          <button className="btn btn-primary w-full" style={{justifyContent:'center',fontSize:12}}
-            onClick={()=>setExportModalOpen(true)} disabled={exporting}>
-            {exporting ? <><span className="spinner" style={{width:12,height:12}}/> {tp.exporting}</> : tp.exportBtn}
-          </button>
-        </div>
-        {exportModalOpen && (
-          <ExportModal layout={layout} onExport={exportBook} exporting={exporting}
-            onClose={()=>setExportModalOpen(false)}
-            externalSettings={exportSettings} onSettingsChange={setExportSettings} photoTransforms={photoTransforms}/>
-        )}
-
-        </>)}
-      </div>
+        </nav>
+      )}
 
       {/* ── Main canvas ── */}
-      <div ref={previewMainRef} className="preview-main" style={{flex:1,display:'flex',flexDirection:'column',overflow:'hidden',minWidth:0,alignItems:'stretch',padding:0,gap:0}}>
+      <div ref={previewMainRef} className="editor-canvas">
         {designerOpen&&<StudioDesigner layout={layout} currentPage={currentPage} photoAspects={photoAspects} photoTransforms={photoTransforms}
           onClose={()=>setDesignerOpen(false)} onApply={(base,updated)=>{
             setLayout(prev=>prev===base?updated:prev);setHasChanges(true);setDesignerOpen(false)
           }}/>}
-        {/* Profile mismatch banner */}
-        {profileMismatch && (
-          <div style={{
-            display:'flex', alignItems:'center', gap:10, flexWrap:'wrap',
-            padding:'8px 14px', background:'rgba(212,170,50,0.12)',
-            borderBottom:'1px solid rgba(212,170,50,0.35)', flexShrink:0,
-          }}>
-            <span style={{fontSize:12,color:'var(--gold)',fontWeight:500,flexShrink:0}}>⚠ Profilo modificato</span>
-            <span style={{fontSize:11,color:'var(--text2)',flex:1,minWidth:160}}>
-              Le impostazioni del profilo di stampa sono cambiate. Applica le modifiche selezionate mantenendo pagine e foto.
-            </span>
-            <div style={{display:'flex',gap:10,alignItems:'center',flexWrap:'wrap'}}>
-              {profileMismatch.changes.margini && (
-                <label style={{display:'flex',gap:5,alignItems:'center',fontSize:12,cursor:'pointer',color:'var(--text)'}}>
-                  <input type="checkbox" checked={profileApply.margini}
-                    onChange={e=>setProfileApply(p=>({...p,margini:e.target.checked}))}/>
-                  Margini
-                </label>
-              )}
-              {profileMismatch.changes.formato && (
-                <label style={{display:'flex',gap:5,alignItems:'center',fontSize:12,cursor:'pointer',color:'var(--text)'}}>
-                  <input type="checkbox" checked={profileApply.formato}
-                    onChange={e=>setProfileApply(p=>({...p,formato:e.target.checked}))}/>
-                  Formato pagina
-                </label>
-              )}
-              <button className="btn btn-sm btn-primary" style={{fontSize:11,padding:'3px 12px'}}
-                disabled={!profileApply.margini&&!profileApply.formato}
-                onClick={applyProfileChanges}>Applica</button>
-              <button className="btn btn-sm" style={{fontSize:11,padding:'3px 8px'}}
-                onClick={()=>setProfileMismatch(null)}>✕ Ignora</button>
-            </div>
-          </div>
-        )}
-
-        {/* Top bar: prev/next + spread toggle + add/remove page — one compact line */}
-        <div style={{
-          display:'flex', alignItems:'center', justifyContent:'space-between',
-          padding:'6px 12px', flexShrink:0, gap:6, flexWrap:'wrap',
-          borderBottom:'1px solid var(--border)', background:'var(--bg2)',
-        }}>
-          <button className="btn btn-ghost" style={{fontSize:12,padding:'4px 10px'}}
-            onClick={()=>{
-              if(currentPage===pages.length){
-                // From quarta: go to last body page (or last spread in spread mode)
-                setCurrentPage(pages.length-1)
-              } else if(spreadView&&currentPage>=0){
-                // In spread: step back by 2 (to prev pair), snap to odd index (left of pair).
-                // l===1 means "spread 1" → go to spread 0 (currentPage=0, divider), not cover.
-                const leftIdx=currentPage%2===0?currentPage-1:currentPage
-                setCurrentPage(leftIdx===1?0:Math.max(-1,leftIdx-2))
-              } else {
-                setCurrentPage(p=>Math.max(-1,p-1))
-              }
-            }} disabled={currentPage<=-1}>{tp.prevBtn}</button>
-
-          <div style={{display:'flex',alignItems:'center',gap:6,flex:'1 1 auto',justifyContent:'center',flexWrap:'wrap'}}>
-            <div role="group" aria-label={tp.historyLabel} style={{display:'flex',gap:3}}>
-              <button className="btn btn-sm" title={tp.undoHint} aria-label={tp.undoHint}
-                disabled={!canUndo || historyBusy} onClick={runUndo}>↶ {tp.undo}</button>
-              <button className="btn btn-sm" title={tp.redoHint} aria-label={tp.redoHint}
-                disabled={!canRedo || historyBusy} onClick={runRedo}>↷ {tp.redo}</button>
-            </div>
-            <button className="btn btn-sm btn-primary" disabled={historyBusy} onClick={()=>setDesignerOpen(true)}>{t.studioDesigner.title}</button>
-            {isDesignable(pages[currentPage])&&<button className="btn btn-sm" aria-pressed={!!pages[currentPage]._studio_design_locked}
-              disabled={historyBusy} title={t.studioDesigner.lockHint}
-              onClick={()=>updatePage(currentPage,{...pages[currentPage],_studio_design_locked:!pages[currentPage]._studio_design_locked})}>
-              {pages[currentPage]._studio_design_locked?t.studioDesigner.unlock:t.studioDesigner.lock}
-            </button>}
-            <span className="text-sm font-mono text-muted" style={{minWidth:90,textAlign:'center'}}>
-              {currentPage===-1?tp.coverFronte:currentPage===pages.length?tp.coverQuarta:tp.pageOf(currentPage+1, pages.length)}
-            </span>
-            {/* View zoom */}
-            <div style={{display:'flex',gap:2,alignItems:'center',background:'var(--bg3)',borderRadius:5,padding:'2px 6px',border:'1px solid var(--border)'}}>
-              <button onClick={()=>setViewZoom(z=>Math.max(zoomMin,+(z-zoomStep).toFixed(2)))}
-                style={{padding:'1px 6px',border:'none',background:'transparent',cursor:'pointer',fontSize:14,color:'var(--text)',lineHeight:1}}
-                title={tp.zoomOut}>−</button>
-              <span onClick={()=>{setViewZoom(1);computeScaleBases()}} title={tp.resetZoom}
-                style={{fontSize:10,fontFamily:'monospace',color:'var(--text2)',minWidth:34,textAlign:'center',cursor:'pointer'}}>
-                {Math.round(viewZoom*100)}%</span>
-              <button onClick={()=>setViewZoom(z=>Math.min(zoomMax,+(z+zoomStep).toFixed(2)))}
-                style={{padding:'1px 6px',border:'none',background:'transparent',cursor:'pointer',fontSize:14,color:'var(--text)',lineHeight:1}}
-                title={tp.zoomIn}>+</button>
-            </div>
-            {/* Spread / Single toggle */}
-            <div style={{display:'flex',gap:1,background:'var(--bg3)',borderRadius:5,padding:2,border:'1px solid var(--border)'}}>
-              <button onClick={()=>{setSpreadView(false);localStorage.setItem('pb_spreadView','false')}} title={tp.singlePageTitle}
-                style={{padding:'2px 7px',borderRadius:3,border:'none',cursor:'pointer',fontSize:12,
-                  background:!spreadView?'var(--bg)':'transparent',
-                  color:!spreadView?'var(--text)':'var(--text3)'}}>□</button>
-              <button onClick={()=>{setSpreadView(true);localStorage.setItem('pb_spreadView','true')}} title={tp.spreadTitle}
-                style={{padding:'2px 7px',borderRadius:3,border:'none',cursor:'pointer',fontSize:12,
-                  background:spreadView?'var(--bg)':'transparent',
-                  color:spreadView?'var(--text)':'var(--text3)'}}>□□</button>
-            </div>
-            {/* +Pag and Elim always rendered for stable toolbar width;
-                disabled/grey on cover/quarta pages so layout doesn't shift */}
-            <button className="btn btn-sm"
-              style={{fontSize:10,padding:'2px 8px',
-                opacity: currentPage>=0&&currentPage<pages.length ? 1 : 0.3,
-                pointerEvents: currentPage>=0&&currentPage<pages.length ? 'auto' : 'none'}}
-              title={currentPage>=0&&currentPage<pages.length ? tp.addPageHint : tp.notOnCover}
-              onClick={()=>currentPage>=0&&currentPage<pages.length&&addPage(currentPage)}>{tp.addPage}</button>
-            <button className="btn btn-sm"
-              style={{fontSize:10,padding:'2px 8px',
-                background: currentPage>=0&&currentPage<pages.length&&pages.length>1 ? 'rgba(197,74,74,0.12)' : 'var(--bg3)',
-                borderColor: currentPage>=0&&currentPage<pages.length&&pages.length>1 ? 'rgba(197,74,74,0.4)' : 'var(--border)',
-                color: currentPage>=0&&currentPage<pages.length&&pages.length>1 ? '#e05050' : 'var(--text3)',
-                opacity: currentPage>=0&&currentPage<pages.length&&pages.length>1 ? 1 : 0.3,
-                pointerEvents: currentPage>=0&&currentPage<pages.length&&pages.length>1 ? 'auto' : 'none'}}
-              title={currentPage>=0&&currentPage<pages.length&&pages.length>1 ? tp.removePageHint : tp.notOnCover}
-              onClick={()=>currentPage>=0&&currentPage<pages.length&&pages.length>1&&removePage(currentPage)}>{tp.removePage}</button>
-          </div>
-
-          <button className="btn btn-ghost" style={{fontSize:12,padding:'4px 10px'}}
-            onClick={()=>{
-              if(spreadView&&currentPage>=0&&currentPage<pages.length){
-                // In spread: step forward by 2 (to next pair), snap to odd index
-                const leftIdx=currentPage%2===0?currentPage-1:currentPage
-                setCurrentPage(Math.min(pages.length,leftIdx+2))
-              } else {
-                setCurrentPage(p=>Math.min(pages.length,p+1))
-              }
-            }} disabled={currentPage>=pages.length}>{tp.nextBtn}</button>
-        </div>
-
         {/* Canvas area: getBoundingClientRect (border-box) gives stable dims unaffected by scrollbars */}
         <div ref={canvasAreaRef} style={{flex:1,overflow:'auto',display:'flex',alignItems:'flex-start',justifyContent:'flex-start',padding:'16px 8px',minHeight:0,minWidth:0}}>
 
@@ -1113,7 +933,7 @@ export default function PreviewPage({ devTools = false }) {
             return (
               <div style={{margin:'auto',display:'flex',flexDirection:'column',alignItems:'center',gap:10}}>
                 <div style={{display:'flex',flexDirection:'row',alignItems:'stretch',gap:0,
-                  boxShadow:'0 16px 64px rgba(0,0,0,0.55)',borderRadius:2,overflow:'hidden',
+                  boxShadow:'var(--shadow-page)',borderRadius:2,overflow:'hidden',
                   cursor:'pointer'}}
                   onClick={()=>setCoverEditOpen(isFronte ? 0 : 3)}>
                   {/* Dorso a sinistra per fronte, a destra per quarta */}
@@ -1152,7 +972,7 @@ export default function PreviewPage({ devTools = false }) {
             const isTerza   = rightIdx >= pages.length
             const albumInfo = { albumName:album.albumName, assetCount:album.assetCount, dateRange:album.dateRange }
             return (
-              <div style={{margin:'auto',display:'flex',gap:12,alignItems:'flex-start'}}>
+              <div style={{margin:'auto',display:'flex',gap:12,alignItems:'flex-end'}}>
                 {/* Left page */}
                 <div style={{display:'flex',flexDirection:'column',alignItems:'center'}}
                   onPointerDownCapture={()=>setCurrentPage(leftIdx)}>
@@ -1167,7 +987,7 @@ export default function PreviewPage({ devTools = false }) {
                       onUpdatePage={p=>updatePage(leftIdx,p)}
                       onOpenPicker={openPicker} onAddCaption={addCaption}
                       onDrop={handleDropFromPanel}
-                      onPhotoClick={aid=>{ setHighlightedAsset(aid); if(!panelOpen) setPanelOpen(true) }}
+                      onPhotoClick={showInPanel}
                       onAddMap={addMapToSlot}
                       isActive={currentPage===leftIdx} zoomFactor={viewZoom} fixedScale={pageScale}
                       dividerMapUrl={dividerMapUrls[leftIdx]}
@@ -1179,14 +999,14 @@ export default function PreviewPage({ devTools = false }) {
                     <CoverSpreadPage
                       coverStyle={cover.inside_front||DEFAULT_COVER_INSIDE}
                       albumInfo={albumInfo}
-                      profile={profile} allPageTypes={allPageTypes}
+                      profile={profile}
                       dividerMapUrl={mapUrl}
                       fixedScale={pageScale}
                       onClick={()=>setCoverEditOpen(1)}/>
                   )}
                   {leftPage
-                    ? <p className="text-xs text-muted mt-1">{tp.pageFallback} {leftIdx+1}</p>
-                    : <><p className="text-xs text-muted mt-1">{tp.coverSeconda}</p><p className="text-xs text-muted">{tp.coverClickToEdit}</p></>}
+                    ? <p className="page-caption">{tp.pageFallback} {leftIdx+1}</p>
+                    : <p className="page-caption">{tp.coverSeconda} · {tp.coverClickToEdit}</p>}
                 </div>
                 {/* Right page */}
                 <div style={{display:'flex',flexDirection:'column',alignItems:'center'}}
@@ -1202,7 +1022,7 @@ export default function PreviewPage({ devTools = false }) {
                       onUpdatePage={p=>updatePage(rightIdx,p)}
                       onOpenPicker={openPicker} onAddCaption={addCaption}
                       onDrop={handleDropFromPanel}
-                      onPhotoClick={aid=>{ setHighlightedAsset(aid); if(!panelOpen) setPanelOpen(true) }}
+                      onPhotoClick={showInPanel}
                       onAddMap={addMapToSlot}
                       isActive={currentPage===rightIdx} zoomFactor={viewZoom} fixedScale={pageScale}
                       dividerMapUrl={dividerMapUrls[rightIdx]}
@@ -1214,14 +1034,14 @@ export default function PreviewPage({ devTools = false }) {
                     <CoverSpreadPage
                       coverStyle={cover.inside_back||DEFAULT_COVER_INSIDE}
                       albumInfo={albumInfo}
-                      profile={profile} allPageTypes={allPageTypes}
+                      profile={profile}
                       dividerMapUrl={mapUrl}
                       fixedScale={pageScale}
                       onClick={()=>setCoverEditOpen(2)}/>
                   )}
                   {rightPage
-                    ? <p className="text-xs text-muted mt-1">{tp.pageFallback} {rightIdx+1}</p>
-                    : <><p className="text-xs text-muted mt-1">{tp.coverTerza}</p><p className="text-xs text-muted">{tp.coverClickToEdit}</p></>}
+                    ? <p className="page-caption">{tp.pageFallback} {rightIdx+1}</p>
+                    : <p className="page-caption">{tp.coverTerza} · {tp.coverClickToEdit}</p>}
                 </div>
               </div>
             )
@@ -1242,7 +1062,7 @@ export default function PreviewPage({ devTools = false }) {
             onOpenPicker={openPicker}
             onAddCaption={addCaption}
             onDrop={handleDropFromPanel}
-            onPhotoClick={aid=>{ setHighlightedAsset(aid); if(!panelOpen) setPanelOpen(true) }}
+            onPhotoClick={showInPanel}
             onAddMap={addMapToSlot}
             isActive={true} zoomFactor={viewZoom} fixedScale={pageScale}
             dividerMapUrl={dividerMapUrls[currentPage]}
@@ -1263,7 +1083,7 @@ export default function PreviewPage({ devTools = false }) {
         usageMap={usageMap}
         usagePages={usagePages}
         open={panelOpen}
-        onToggle={()=>setPanelOpen(o=>{localStorage.setItem('pb_panelOpen',!o);return !o})}
+        onToggle={togglePhotos}
         onDragStart={setDraggedAsset}
         onNavigate={pi=>setCurrentPage(pi)}
         highlightedAsset={highlightedAsset}
@@ -1271,6 +1091,43 @@ export default function PreviewPage({ devTools = false }) {
         excludedPhotos={layout?.excluded_photos || []}
         permanentlyRemoved={layout?.permanently_removed || []}
       />
+
+      </div>{/* end editor body */}
+
+      <footer className="editor-foot">
+        <div className="editor-group">
+          <button className="icon-btn" aria-pressed={leftSidebarOpen} title={tp.pagesPanel} aria-label={tp.pagesPanel} onClick={togglePages}><Icon name="pages"/></button>
+          {onBody && <>
+            {isDesignable(pages[currentPage]) && <button className="icon-btn wide-only" aria-pressed={locked} disabled={historyBusy}
+              title={t.studioDesigner.lockHint} aria-label={locked?t.studioDesigner.unlock:t.studioDesigner.lock}
+              onClick={()=>updatePage(currentPage,{...pages[currentPage],_studio_design_locked:!locked})}><Icon name={locked?'lock':'unlock'}/></button>}
+            <button className="icon-btn" title={tp.addPageHint} aria-label={tp.addPageHint} onClick={()=>addPage(currentPage)}><Icon name="plus"/></button>
+            {pages.length>1 && <button className="icon-btn" title={tp.removePageHint} aria-label={tp.removePageHint} onClick={()=>removePage(currentPage)}><Icon name="trash"/></button>}
+          </>}
+        </div>
+        <div className="editor-group">
+          <button className="icon-btn" title={tp.prevPage} aria-label={tp.prevPage} disabled={currentPage<=-1} onClick={goPrev}><Icon name="left"/></button>
+          <span className="page-label" aria-live="polite">
+            {currentPage===-1?tp.coverFronte:currentPage===pages.length?tp.coverQuarta:tp.pageOf(currentPage+1,pages.length)}</span>
+          <button className="icon-btn" title={tp.nextPage} aria-label={tp.nextPage} disabled={currentPage>=pages.length} onClick={goNext}><Icon name="right"/></button>
+        </div>
+        <div className="editor-group">
+          <span className="editor-group wide-only">
+            <button className="icon-btn" aria-pressed={!spreadView} title={tp.singlePageTitle} aria-label={tp.singlePageTitle} onClick={()=>setSpread(false)}><Icon name="single"/></button>
+            <button className="icon-btn" aria-pressed={spreadView} title={tp.spreadTitle} aria-label={tp.spreadTitle} onClick={()=>setSpread(true)}><Icon name="spread"/></button>
+          </span>
+          <button className="icon-btn" title={tp.zoomOut} aria-label={tp.zoomOut} onClick={()=>setViewZoom(z=>Math.max(zoomMin,+(z-zoomStep).toFixed(2)))}><Icon name="minus"/></button>
+          <button className="zoom wide-only" title={tp.resetZoom} aria-label={tp.resetZoom} onClick={()=>{setViewZoom(1);computeScaleBases()}}>{Math.round(viewZoom*100)}%</button>
+          <button className="icon-btn" title={tp.zoomIn} aria-label={tp.zoomIn} onClick={()=>setViewZoom(z=>Math.min(zoomMax,+(z+zoomStep).toFixed(2)))}><Icon name="plus"/></button>
+          <button className="icon-btn" aria-pressed={panelOpen} title={tp.photosPanel} aria-label={tp.photosPanel} onClick={togglePhotos}><Icon name="photos"/></button>
+        </div>
+      </footer>
+
+      {exportModalOpen && (
+        <ExportModal layout={layout} onExport={exportBook} exporting={exporting}
+          onClose={()=>setExportModalOpen(false)}
+          externalSettings={exportSettings} onSettingsChange={setExportSettings} photoTransforms={photoTransforms}/>
+      )}
 
       {photoPicker&&(
         <PhotoPickerModal assets={albumAssets} usageMap={usageMap}
@@ -1281,40 +1138,40 @@ export default function PreviewPage({ devTools = false }) {
       )}
 
       {mapPickerSlot&&(
-        <div style={{position:'fixed',inset:0,background:'rgba(0,0,0,0.7)',zIndex:1000,
+        <div style={{position:'fixed',inset:0,background:'var(--scrim)',zIndex:1000,
           display:'flex',alignItems:'center',justifyContent:'center'}}
           onClick={()=>setMapPickerSlot(null)}>
           <div style={{background:'var(--bg2)',border:'1px solid var(--border)',borderRadius:10,
-            padding:24,minWidth:300,maxWidth:400,boxShadow:'0 8px 40px rgba(0,0,0,0.5)'}}
+            padding:24,minWidth:300,maxWidth:400,boxShadow:'var(--shadow-lg)'}}
             onClick={e=>e.stopPropagation()}>
-            <h3 style={{margin:'0 0 16px',fontSize:15}}>🗺 Inserisci mappa GPS</h3>
+            <h3 style={{margin:'0 0 16px',fontSize:15}}>{tp.mapTitle}</h3>
             <label style={{fontSize:12,color:'var(--text2)',display:'block',marginBottom:10}}>
-              Pagine da coprire
+              {tp.mapPages}
             </label>
             <div style={{display:'flex',flexDirection:'column',gap:8,marginBottom:16}}>
               <label style={{display:'flex',alignItems:'center',gap:8,fontSize:13,cursor:'pointer'}}>
                 <input type="radio" name="mapNPages" checked={mapNPages==='all'}
                   onChange={()=>setMapNPages('all')}/>
-                Tutto l'album
+                {tp.mapWhole}
               </label>
               <label style={{display:'flex',alignItems:'center',gap:8,fontSize:13,cursor:'pointer'}}>
                 <input type="radio" name="mapNPages" checked={mapNPages!=='all'}
                   onChange={()=>setMapNPages(mapNPages==='all'?'10':mapNPages)}/>
-                Prime
+                {tp.mapFirst}
                 <input type="number" min={1} max={999} value={mapNPages==='all'?'':mapNPages}
                   disabled={mapNPages==='all'}
                   onChange={e=>setMapNPages(e.target.value||'1')}
                   onClick={()=>{ if(mapNPages==='all') setMapNPages('10') }}
                   style={{width:60,padding:'2px 6px',background:'var(--bg3)',
                     border:'1px solid var(--border)',color:'var(--text)',borderRadius:4,fontSize:13}}/>
-                pagine
+                {tp.mapPagesUnit}
               </label>
             </div>
             <div style={{display:'flex',gap:8,justifyContent:'flex-end'}}>
-              <button className="btn" onClick={()=>setMapPickerSlot(null)}>Annulla</button>
+              <button className="btn" onClick={()=>setMapPickerSlot(null)}>{tp.cancel}</button>
               <button className="btn btn-primary"
                 onClick={()=>doAddMap(mapPickerSlot.pageIdx,mapPickerSlot.slotIdx,mapNPages)}>
-                Inserisci mappa
+                {tp.mapInsert}
               </button>
             </div>
           </div>

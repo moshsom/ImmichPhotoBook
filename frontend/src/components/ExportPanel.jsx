@@ -83,7 +83,7 @@ export default function ExportPanel({ layout, onExport, exporting }) {
               ['📄 Pagine', `${(layout?.pages?.length||0)+1}`],
             ].filter(Boolean)
             return rows.map(([k,v]) => (
-              <div key={k} style={{ fontSize:11, fontFamily:'var(--font-mono)', color:'var(--text2)',
+              <div key={k} style={{ fontSize:11, fontFamily:'var(--font-body)', color:'var(--text2)',
                 display:'flex', justifyContent:'space-between', padding:'2px 0',
                 borderBottom:'1px solid var(--border)' }}>
                 <span>{k}</span><strong style={{ color:'var(--text)', maxWidth:'60%', textAlign:'right', wordBreak:'break-word' }}>{v}</strong>
@@ -98,17 +98,17 @@ export default function ExportPanel({ layout, onExport, exporting }) {
             ].map(([v,lbl,hint]) => (
               <button key={v} onClick={() => setQuality(v)}
                 title={hint}
-                style={{ flex:1, padding:'5px 4px', fontSize:10, borderRadius:5,
-                  border:`1px solid ${quality===v?'var(--gold)':'var(--border)'}`,
-                  background: quality===v?'var(--gold-dim)':'var(--bg3)',
-                  color: quality===v?'var(--gold)':'var(--text3)',
+                style={{ flex:1, padding:'5px 4px', fontSize:11, borderRadius:5,
+                  border:`1px solid ${quality===v?'var(--accent)':'var(--border)'}`,
+                  background: quality===v?'var(--accent-soft)':'var(--bg3)',
+                  color: quality===v?'var(--accent)':'var(--text3)',
                   cursor:'pointer', lineHeight:1.3 }}>
                 {lbl}
               </button>
             ))}
           </div>
           {quality === 'hires' && (
-            <p style={{ fontSize:9, color:'var(--text3)', marginBottom:8, textAlign:'center' }}>
+            <p style={{ fontSize:11, color:'var(--text3)', marginBottom:8, textAlign:'center' }}>
               ⏳ L'esportazione hi-res può richiedere qualche minuto
             </p>
           )}
@@ -125,7 +125,7 @@ export default function ExportPanel({ layout, onExport, exporting }) {
               🎨 Esporta SVG / Illustrator
             </button>
           </div>
-          <p style={{ textAlign:'center', fontSize:9, color:'var(--text3)', marginTop:6, fontFamily:'var(--font-mono)' }}>
+          <p style={{ textAlign:'center', fontSize:11, color:'var(--text3)', marginTop:6, fontFamily:'var(--font-body)' }}>
             SVG: compatibile con Illustrator, Scribus, InDesign
           </p>
         </div>

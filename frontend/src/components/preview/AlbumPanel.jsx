@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { useT } from '../../i18n.jsx'
+import Icon from '../Icon'
 
 export default function AlbumPanel({ assets, presorted, usageMap, usagePages, open, onToggle, onDragStart, onNavigate, highlightedAsset, onClearHighlight, excludedPhotos = [], permanentlyRemoved = [] }) {
   const t = useT()
@@ -39,9 +40,8 @@ export default function AlbumPanel({ assets, presorted, usageMap, usagePages, op
 
   const borderColor = (id) => {
     const u = usageMap[id] || 0
-    if (u === 0)  return '#e05050'
-    if (u > 1)    return '#e89a3a'
-    return '#4ac585'
+    if (u > 1)    return 'var(--warn)'
+    return 'transparent'
   }
 
   const altText = (asset) => {
@@ -102,14 +102,14 @@ export default function AlbumPanel({ assets, presorted, usageMap, usagePages, op
               const pages = usagePages[previewAsset.id] || []
               const excl  = excludedMap[previewAsset.id]
               const isPerm = permRemovedSet.has(previewAsset.id)
-              const borderClr = uses > 0 ? '#4ac585' : '#e05050'
+              const borderClr = uses > 0 ? 'var(--success)' : 'var(--danger)'
               let statusLabel, statusColor
               if (uses > 0) {
                 statusLabel = tp.panelUsedInPages(pages)
-                statusColor = '#4ac585'
+                statusColor = 'var(--success)'
               } else if (isPerm) {
                 statusLabel = tp.panelExcludedPermanent
-                statusColor = '#e05050'
+                statusColor = 'var(--danger)'
               } else if (excl) {
                 const r = excl.reason || ''
                 if (r === 'quality')
@@ -118,10 +118,10 @@ export default function AlbumPanel({ assets, presorted, usageMap, usagePages, op
                   statusLabel = tp.panelExcludedDuplicate(excl.detail || '')
                 else
                   statusLabel = tp.panelExcludedUnknown(excl.detail || '')
-                statusColor = '#e05050'
+                statusColor = 'var(--danger)'
               } else {
                 statusLabel = tp.panelNotUsedNoReason
-                statusColor = '#e89a3a'
+                statusColor = 'var(--warn)'
               }
               return (<>
                 <img
@@ -130,20 +130,20 @@ export default function AlbumPanel({ assets, presorted, usageMap, usagePages, op
                   style={{
                     maxWidth:'85vw', maxHeight:'76vh',
                     objectFit:'contain', borderRadius:6,
-                    boxShadow:'0 8px 40px rgba(0,0,0,0.8)',
+                    boxShadow:'var(--shadow-lg)',
                     border:`2px solid ${borderClr}`,
                   }}
                 />
                 <div style={{ textAlign:'center', maxWidth:'80vw' }}>
                   <p style={{
                     fontSize:12, color:'rgba(255,255,255,0.75)',
-                    fontFamily:'var(--font-mono)',
+                    fontFamily:'var(--font-body)',
                     overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap',
                     marginBottom:4,
                   }}>
                     {previewAsset.originalFileName || previewAsset.id}
                   </p>
-                  <p style={{ fontSize:11, color: statusColor, fontFamily:'var(--font-mono)' }}>
+                  <p style={{ fontSize:11, color: statusColor, fontFamily:'var(--font-body)' }}>
                     {statusLabel}
                   </p>
                 </div>
@@ -154,77 +154,49 @@ export default function AlbumPanel({ assets, presorted, usageMap, usagePages, op
       </>,
       document.body
     )}
-    <div style={{
-      width: open ? 200 : 30,
-      flexShrink: 0, transition: 'width 0.22s ease',
-      background: 'var(--bg2)', borderLeft: '1px solid var(--border)',
-      display: 'flex', flexDirection: 'column', overflow: 'hidden', position: 'relative',
-    }}>
-      <button onClick={onToggle}
-        title={open ? tp.collapsePanel : tp.expandPanel}
-        style={{
-          position:'absolute', left:0, top:'50%', transform:'translateY(-50%)',
-          width:16, height:48, background:'var(--bg3)',
-          border:'1px solid var(--border)', borderRight:'none',
-          borderRadius:'5px 0 0 5px', cursor:'pointer', zIndex:10,
-          display:'flex', alignItems:'center', justifyContent:'center',
-          color:'var(--text3)', fontSize:12,
-        }}>
-        {open ? '›' : '‹'}
-      </button>
-
-      {open && (
-        <div style={{flex:1,display:'flex',flexDirection:'column',overflow:'hidden',marginLeft:16}}>
+    {open && (
+      <aside className="editor-side right" aria-label={tp.photosPanel}>
 
           {/* Header */}
-          <div style={{padding:'10px 8px 6px',borderBottom:'1px solid var(--border)',flexShrink:0}}>
-            <p style={{fontSize:10,fontFamily:'var(--font-mono)',color:'var(--text3)',
-              textTransform:'uppercase',letterSpacing:'0.08em',marginBottom:5}}>
-              {tp.panelPhotos(assets.length)}
-            </p>
+          <div style={{padding:'6px 8px 10px 14px',borderBottom:'1px solid var(--border)',flexShrink:0}}>
+            <div className="flex items-center justify-between">
+              <h2 style={{fontSize:15}}>{tp.panelPhotos(assets.length)}</h2>
+              <button className="icon-btn" aria-label={tp.collapsePanel} title={tp.collapsePanel} onClick={onToggle}><Icon name="close" size={16}/></button>
+            </div>
 
             {/* Status filter */}
             <div style={{display:'flex',gap:3,marginBottom:6}}>
-              {[['all',tp.panelAll],['unused',tp.panelUnused],['multi',tp.panelMulti]].map(([k,l])=>(
+              {[['all',tp.panelAll],['unused',tp.panelUnused(unused)],['multi',tp.panelMulti(multi)]].map(([k,l])=>(
                 <button key={k}
                   onClick={()=>setStatusFilter(k)}
-                  title={l}
+                  aria-pressed={statusFilter===k}
                   style={{
-                    flex:1, fontSize:10, padding:'3px 0',
-                    border:`1px solid ${statusFilter===k?'var(--gold)':'var(--border)'}`,
-                    background: statusFilter===k?'var(--gold-dim)':'transparent',
-                    color: statusFilter===k?'var(--gold)':'var(--text3)',
+                    flex:'1 1 auto', fontSize:12, minHeight:32, padding:'3px 6px',
+                    border:`1px solid ${statusFilter===k?'var(--accent)':'var(--border)'}`,
+                    background: statusFilter===k?'var(--accent-soft)':'transparent',
+                    color: statusFilter===k?'var(--accent)':'var(--text3)',
                     borderRadius:4, cursor:'pointer',
                   }}>{l}</button>
               ))}
             </div>
 
             {/* Search */}
-            <input className="form-input" style={{fontSize:10,padding:'4px 7px'}}
-              placeholder={tp.panelSearch} value={filter} onChange={e=>setFilter(e.target.value)}/>
+            <input className="form-input" style={{fontSize:13,minHeight:34,padding:'4px 10px'}}
+              aria-label={tp.panelSearch} placeholder={tp.panelSearch} value={filter} onChange={e=>setFilter(e.target.value)}/>
 
             {/* View mode */}
             <div style={{display:'flex',gap:3,marginTop:5}}>
               {[1,2,3].map(n=>(
                 <button key={n} onClick={()=>{setView(n);localStorage.setItem('pb_view',n)}}
                   style={{
-                    flex:1, fontSize:10, padding:'2px 0',
-                    border:`1px solid ${view===n?'var(--gold)':'var(--border)'}`,
-                    background: view===n?'var(--gold-dim)':'transparent',
-                    color: view===n?'var(--gold)':'var(--text3)',
+                    flex:1, fontSize:12, minHeight:28, padding:'2px 0',
+                    border:`1px solid ${view===n?'var(--accent)':'var(--border)'}`,
+                    background: view===n?'var(--accent-soft)':'transparent',
+                    color: view===n?'var(--accent)':'var(--text3)',
                     borderRadius:4, cursor:'pointer',
                   }}>{n}×</button>
               ))}
             </div>
-          </div>
-
-          {/* Stats row */}
-          <div style={{padding:'4px 8px',borderBottom:'1px solid var(--border)',
-            fontSize:9,color:'var(--text3)',fontFamily:'var(--font-mono)',
-            display:'flex',gap:8,flexShrink:0}}>
-            <span style={{color:'#4ac585'}}>✓{used}</span>
-            <span style={{color:'#e89a3a'}}>×{multi}</span>
-            <span style={{color:'#e05050'}}>○{unused}</span>
           </div>
 
           {/* Photo list — scroll container with minHeight:0 so flex shrink works */}
@@ -255,12 +227,12 @@ export default function AlbumPanel({ assets, presorted, usageMap, usagePages, op
                         cursor:firstPage!==undefined?'pointer':'grab',
                         borderRadius:4, padding:'3px 5px',
                         border: highlightedAsset===asset.id
-                          ? '2px solid var(--gold)'
+                          ? '2px solid var(--accent)'
                           : `1.5px solid ${bc}`,
-                        background: highlightedAsset===asset.id ? 'var(--gold-dim)' : 'transparent',
-                        opacity:uses===0?0.65:1,
+                        background: highlightedAsset===asset.id ? 'var(--accent-soft)' : 'transparent',
+                        opacity:uses===0?1:0.6,
                         transition:'background 0.1s, border-color 0.1s',
-                        boxShadow: highlightedAsset===asset.id ? '0 0 0 2px rgba(212,170,90,0.25)' : 'none',
+                        boxShadow: highlightedAsset===asset.id ? '0 0 0 2px rgba(21,93,69,0.25)' : 'none',
                       }}
                       onMouseEnter={e=>{if(highlightedAsset!==asset.id)e.currentTarget.style.background='var(--bg3)'}}
                       onMouseLeave={e=>{if(highlightedAsset!==asset.id)e.currentTarget.style.background='transparent'}}>
@@ -269,15 +241,15 @@ export default function AlbumPanel({ assets, presorted, usageMap, usagePages, op
                         <img src={`/api/thumb/${asset.id}`} alt={alt} loading="lazy"
                           style={{width:'100%',height:'100%',objectFit:'cover',display:'block'}}/>
                         {uses>1&&<div style={{position:'absolute',top:1,right:1,
-                          background:'#e89a3a',color:'#000',fontSize:8,
+                          background:'var(--warn)',color:'#fff',fontSize:11,
                           padding:'1px 3px',borderRadius:2,fontWeight:700}}>{uses}×</div>}
                       </div>
                       <div style={{flex:1,minWidth:0}}>
-                        <p style={{fontSize:9,color:'var(--text2)',overflow:'hidden',
-                          textOverflow:'ellipsis',whiteSpace:'nowrap',fontFamily:'var(--font-mono)'}}>
+                        <p style={{fontSize:11,color:'var(--text2)',overflow:'hidden',
+                          textOverflow:'ellipsis',whiteSpace:'nowrap',fontFamily:'var(--font-body)'}}>
                           {(asset.originalFileName||asset.id).replace(/\.[^.]+$/,'')}
                         </p>
-                        <p style={{fontSize:8,color:'var(--text3)',marginTop:1}}>
+                        <p style={{fontSize:11,color:'var(--text3)',marginTop:1}}>
                           {uses===0?tp.panelNotUsedLabel:pages.length?tp.panelPageHint(pages):`${uses}×`}
                         </p>
                       </div>
@@ -311,17 +283,17 @@ export default function AlbumPanel({ assets, presorted, usageMap, usagePages, op
                         cursor:(usageMap[asset.id]||0)===0?'zoom-in':firstPage!==undefined?'pointer':'grab',
                         borderRadius:4, overflow:'hidden',
                         border: highlightedAsset===asset.id
-                          ? '2px solid var(--gold)'
+                          ? '2px solid var(--accent)'
                           : `2px solid ${bc}`,
-                        opacity:uses===0?0.6:1,
+                        opacity:uses===0?1:0.55,
                         transition:'box-shadow 0.12s, border-color 0.12s',
                         boxSizing:'border-box',
-                        boxShadow: highlightedAsset===asset.id ? '0 0 0 3px rgba(212,170,90,0.4)' : 'none',
+                        boxShadow: highlightedAsset===asset.id ? '0 0 0 3px rgba(21,93,69,0.4)' : 'none',
                       }}
                       onMouseEnter={e=>{
                         if(highlightedAsset!==asset.id){
-                          e.currentTarget.style.boxShadow='0 0 0 2px var(--gold)'
-                          e.currentTarget.style.borderColor='var(--gold)'
+                          e.currentTarget.style.boxShadow='0 0 0 2px var(--accent)'
+                          e.currentTarget.style.borderColor='var(--accent)'
                         }
                       }}
                       onMouseLeave={e=>{
@@ -334,13 +306,12 @@ export default function AlbumPanel({ assets, presorted, usageMap, usagePages, op
                       <div style={{position:'absolute',inset:0}}>
                         <img src={`/api/thumb/${asset.id}`} alt={alt} loading="lazy"
                           style={{width:'100%',height:'100%',objectFit:'cover',display:'block'}}/>
-                        {uses===0&&<div style={{position:'absolute',inset:0,background:'rgba(220,50,50,0.35)',pointerEvents:'none'}}/>}
-                        {uses>1&&<div style={{position:'absolute',top:2,right:2,
-                          background:'#e89a3a',color:'#000',fontSize:8,
+                                        {uses>1&&<div style={{position:'absolute',top:2,right:2,
+                          background:'var(--warn)',color:'#fff',fontSize:11,
                           padding:'1px 3px',borderRadius:2,fontWeight:700,lineHeight:1.3}}>{uses}×</div>}
                         {pages.length>0&&firstPage!==undefined&&(
                           <div style={{position:'absolute',bottom:0,left:0,right:0,textAlign:'center',
-                            fontSize:8,color:'rgba(255,255,255,0.85)',fontFamily:'var(--font-mono)',
+                            fontSize:11,color:'rgba(255,255,255,0.85)',fontFamily:'var(--font-body)',
                             background:'rgba(0,0,0,0.45)',lineHeight:1.6}}>p.{firstPage+1}</div>
                         )}
                       </div>
@@ -350,19 +321,18 @@ export default function AlbumPanel({ assets, presorted, usageMap, usagePages, op
               </div>
             )}
             {filtered.length===0&&(
-              <p style={{textAlign:'center',color:'var(--text3)',fontSize:10,padding:'20px 0'}}>
+              <p style={{textAlign:'center',color:'var(--text3)',fontSize:11,padding:'20px 0'}}>
                 {filter||statusFilter!=='all'?tp.panelNoResults:tp.panelNoPhotos}
               </p>
             )}
           </div>
 
           <div style={{padding:'5px 8px',borderTop:'1px solid var(--border)',
-            fontSize:9,color:'var(--text3)',fontFamily:'var(--font-mono)',flexShrink:0}}>
+            fontSize:11,color:'var(--text3)',fontFamily:'var(--font-body)',flexShrink:0}}>
             {tp.panelDragHint}
           </div>
-        </div>
-      )}
-    </div>
+      </aside>
+    )}
     </>
   )
 }

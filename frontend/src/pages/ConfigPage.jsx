@@ -46,11 +46,11 @@ export default function ConfigPage() {
 
   return (
     <>
-      <div className="page-header">
-        <h2>{t.config.title}</h2>
+      <div className="page-header page-narrow">
+        <h1>{t.config.title}</h1>
         <p>{t.config.subtitle}</p>
       </div>
-      <div className="page-body" style={{ maxWidth: 640 }}>
+      <div className="page-body page-narrow">
 
         <div className="card">
           <div className="card-title">{t.config.langTitle}</div>
@@ -60,7 +60,7 @@ export default function ConfigPage() {
                 className={`btn${lang === code ? ' btn-primary' : ''}`}
                 onClick={() => setLang(code)}
                 style={{ minWidth: 110 }}>
-                {code === 'it' ? '🇮🇹' : '🇬🇧'} {label}
+                {label}
               </button>
             ))}
           </div>
@@ -71,14 +71,14 @@ export default function ConfigPage() {
           <p className="text-xs text-muted" style={{ marginBottom: 12 }}>{t.config.sourceHint}</p>
           <div style={{ display: 'flex', gap: 10 }}>
             {[
-              { value: 'immich', label: t.config.sourceImmich, icon: '☁️' },
-              { value: 'local',  label: t.config.sourceLocal,  icon: '📁' },
+              { value: 'immich', label: t.config.sourceImmich },
+              { value: 'local',  label: t.config.sourceLocal },
             ].map(opt => (
               <button key={opt.value}
                 className={`btn${cfg.source_type === opt.value ? ' btn-primary' : ''}`}
                 onClick={() => setCfg(p => ({ ...p, source_type: opt.value }))}
                 style={{ flex: 1 }}>
-                {opt.icon} {opt.label}
+                {opt.label}
               </button>
             ))}
           </div>
@@ -94,7 +94,7 @@ export default function ConfigPage() {
           )}
           <div className="flex gap-2" style={{ marginTop: 16 }}>
             <button className="btn btn-primary" onClick={save} disabled={saving}>
-              {saving ? <span className="spinner"/> : '💾'} {t.config.save}
+              {saving && <span className="spinner"/>} {t.config.save}
             </button>
           </div>
         </div>
@@ -126,10 +126,10 @@ export default function ConfigPage() {
           )}
           <div className="flex gap-2">
             <button className="btn btn-primary" onClick={save} disabled={saving}>
-              {saving ? <span className="spinner"/> : '💾'} {t.config.save}
+              {saving && <span className="spinner"/>} {t.config.save}
             </button>
             <button className="btn" onClick={test} disabled={testing}>
-              {testing ? <span className="spinner"/> : '🔗'} {t.config.test}
+              {testing && <span className="spinner"/>} {t.config.test}
             </button>
           </div>
         </div>
@@ -144,7 +144,7 @@ export default function ConfigPage() {
             <label className="form-label">
               {t.config.stadiaKeyLabel}
               {cfg.stadia_api_key_set && !cfg.stadia_api_key?.includes('•') === false &&
-                <span style={{ marginLeft: 8, fontSize: 10, color: 'var(--success)', fontFamily: 'var(--font-mono)' }}>{t.config.stadiaKeySetBadge}</span>}
+                <span style={{ marginLeft: 8, fontSize:11, color: 'var(--success)', fontFamily: 'var(--font-body)' }}>{t.config.stadiaKeySetBadge}</span>}
             </label>
             <input className="form-input" type="password"
               placeholder={cfg.stadia_api_key_set ? t.config.stadiaKeySetPlaceholder : t.config.stadiaKeyPlaceholder}
@@ -153,7 +153,7 @@ export default function ConfigPage() {
             <p className="text-xs text-muted mt-1">
               {t.config.stadiaKeyLinkText}{' '}
               <a href="https://client.stadiamaps.com/signup/" target="_blank" rel="noreferrer"
-                style={{ color: 'var(--gold)' }}>stadiamaps.com</a>.{' '}
+                style={{ color: 'var(--accent)' }}>stadiamaps.com</a>.{' '}
               {t.config.stadiaKeyHint2}
             </p>
           </div>
@@ -167,7 +167,7 @@ export default function ConfigPage() {
           </div>
           <div className="flex gap-2" style={{ marginTop: 16 }}>
             <button className="btn btn-primary" onClick={save} disabled={saving}>
-              {saving ? <span className="spinner"/> : '💾'} {t.config.save}
+              {saving && <span className="spinner"/>} {t.config.save}
             </button>
           </div>
         </div>

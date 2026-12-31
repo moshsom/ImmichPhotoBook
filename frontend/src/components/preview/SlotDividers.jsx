@@ -213,16 +213,16 @@ export default function SlotDividers({ items: _rawItems, pw, ph, profile, scale,
               zIndex: 38,
               cursor: ctrlHeld ? 'grab' : 'default',
               pointerEvents: ctrlHeld ? 'auto' : 'none',
-              background: ctrlHeld ? 'rgba(212,170,90,0.06)' : 'transparent',
+              background: ctrlHeld ? 'rgba(21,93,69,0.06)' : 'transparent',
               boxSizing: 'border-box',
-              border: ctrlHeld ? '1.5px dashed rgba(212,170,90,0.5)' : 'none',
+              border: ctrlHeld ? '1.5px dashed rgba(21,93,69,0.5)' : 'none',
             }}
           />
         )
       })}
       {handles.map((h, hi) => {
-        const col  = h.isOuter ? 'rgba(100,190,220,0.85)' : 'rgba(212,170,90,0.85)'
-        const pill = h.isOuter ? '#5bbcd8'                : 'var(--gold)'
+        const col  = h.isOuter ? 'rgba(21,93,69,0.55)' : 'rgba(21,93,69,0.85)'
+        const pill = 'var(--accent)'
         if (h.side==='top'||h.side==='bottom') {
           const yPx = sy(h.y)
           const x1  = sx(h.x1), x2 = sx(h.x2)
@@ -243,9 +243,9 @@ export default function SlotDividers({ items: _rawItems, pw, ph, profile, scale,
                 transform:'translate(-50%,-50%)',
                 width:PILL,height:THICK,background:pill,
                 borderRadius:THICK/2,pointerEvents:'none',
-                boxShadow:'0 1px 6px rgba(0,0,0,0.5)',
+                boxShadow:'0 1px 4px rgba(23,32,29,0.3)',
                 display:'flex',alignItems:'center',justifyContent:'center',gap:3}}>
-                {[0,1,2].map(k=><div key={k} style={{width:3,height:4,borderRadius:2,background:'rgba(0,0,0,0.4)'}}/>)}
+                {[0,1,2].map(k=><div key={k} style={{width:3,height:4,borderRadius:2,background:'rgba(255,255,255,0.8)'}}/>)}
               </div>
             </div>
           )
@@ -269,9 +269,9 @@ export default function SlotDividers({ items: _rawItems, pw, ph, profile, scale,
                 transform:'translate(-50%,-50%)',
                 height:PILL,width:THICK,background:pill,
                 borderRadius:THICK/2,pointerEvents:'none',
-                boxShadow:'0 1px 6px rgba(0,0,0,0.5)',
+                boxShadow:'0 1px 4px rgba(23,32,29,0.3)',
                 display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',gap:3}}>
-                {[0,1,2].map(k=><div key={k} style={{height:3,width:4,borderRadius:2,background:'rgba(0,0,0,0.4)'}}/>)}
+                {[0,1,2].map(k=><div key={k} style={{height:3,width:4,borderRadius:2,background:'rgba(255,255,255,0.8)'}}/>)}
               </div>
             </div>
           )

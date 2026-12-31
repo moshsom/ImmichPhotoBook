@@ -153,7 +153,7 @@ function LayoutThumb({ pt, profileOrientation, onEdit, onDelete, onDuplicate, on
 
   const btnBase = { width:18, height:18, background:'rgba(10,10,12,0.72)',
     border:'1px solid rgba(255,255,255,0.12)', borderRadius:3, cursor:'pointer',
-    fontSize:9, display:'flex', alignItems:'center', justifyContent:'center' }
+    fontSize:11, display:'flex', alignItems:'center', justifyContent:'center' }
 
   return (
     <div style={{ position:'relative', userSelect:'none', opacity }}>
@@ -162,7 +162,7 @@ function LayoutThumb({ pt, profileOrientation, onEdit, onDelete, onDuplicate, on
         title={`${pt.label} — clicca per modificare`}
         style={{ cursor:'pointer', borderRadius:6, overflow:'hidden',
           border, background:'var(--bg3)', transition:'border-color 0.15s' }}
-        onMouseEnter={e=>{ if(isActive) e.currentTarget.style.borderColor='var(--gold)' }}
+        onMouseEnter={e=>{ if(isActive) e.currentTarget.style.borderColor='var(--accent)' }}
         onMouseLeave={e=>e.currentTarget.style.borderColor=isActive?'var(--border)':manualOff?'#844':'#555'}>
         <svg width={W} height={H} style={{ display:'block', background:'#e9e5dd' }}>
           {pt.slots.map((s,i) => {
@@ -184,13 +184,13 @@ function LayoutThumb({ pt, profileOrientation, onEdit, onDelete, onDuplicate, on
             )
           })}
         </svg>
-        <div style={{ padding:'3px 6px', fontSize:10, fontFamily:'var(--font-mono)',
+        <div style={{ padding:'3px 6px', fontSize:11, fontFamily:'var(--font-body)',
           color:'var(--text2)', borderTop:'1px solid var(--border)',
           overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap',
           textDecoration: manualOff ? 'line-through' : 'none' }}>
           {pt.label}
           {ptOri !== 'any' && (
-            <span style={{ marginLeft:4, fontSize:8,
+            <span style={{ marginLeft:4, fontSize:11,
               color: oriMatch ? '#8a8' : '#a66',
               background:'var(--bg2)', borderRadius:3, padding:'0 3px' }}>
               {ptOri === 'portrait' ? '▯' : '▭'}
@@ -374,8 +374,8 @@ function SlotEditorModal({ initSlots, initLabel, initPtOrientation='portrait', l
       pill   = { x:sx+sw/2 - PILL*2, y:sy+sh - PILL, w:PILL*4, h:PILL*2 }
     }
 
-    const barColor  = active ? '#ffdd44' : 'rgba(212,170,90,0.75)'
-    const pillColor = active ? '#ffdd44' : 'var(--gold)'
+    const barColor  = active ? '#ffdd44' : 'rgba(21,93,69,0.75)'
+    const pillColor = active ? '#ffdd44' : 'var(--accent)'
 
     return (
       <g key={`${si}-${edge}`}>
@@ -408,12 +408,12 @@ function SlotEditorModal({ initSlots, initLabel, initPtOrientation='portrait', l
 
   return (
     <div style={{
-      position:'fixed', inset:0, background:'rgba(0,0,0,0.82)', zIndex:9000,
+      position:'fixed', inset:0, background:'var(--scrim)', zIndex:9000,
       display:'flex', alignItems:'center', justifyContent:'center',
     }} onClick={e=>e.target===e.currentTarget && onCancel()}>
       <div style={{
         background:'var(--bg2)', border:'1px solid var(--border)',
-        borderRadius:12, boxShadow:'0 28px 88px rgba(0,0,0,0.72)',
+        borderRadius:12, boxShadow:'var(--shadow-lg)',
         width: Math.min(860, window.innerWidth - 40),
         maxHeight:'94vh', display:'flex', flexDirection:'column', overflow:'hidden',
       }}>
@@ -422,10 +422,10 @@ function SlotEditorModal({ initSlots, initLabel, initPtOrientation='portrait', l
           background:'var(--bg3)', display:'flex', justifyContent:'space-between',
           alignItems:'center', flexShrink:0 }}>
           <div>
-            <h3 style={{ fontFamily:'var(--font-display)', fontWeight:300, fontSize:20, marginBottom:2 }}>
+            <h3 style={{ fontFamily:'var(--font-body)', fontWeight:600, fontSize:20, marginBottom:2 }}>
               ✏ Editor layout
             </h3>
-            <p style={{ fontSize:11, color:'var(--text3)', fontFamily:'var(--font-mono)' }}>
+            <p style={{ fontSize:11, color:'var(--text3)', fontFamily:'var(--font-body)' }}>
               Trascina interno → sposta slot · bordi dorati → ridimensiona · magnete avvicina al rilascio
             </p>
           </div>
@@ -453,7 +453,7 @@ function SlotEditorModal({ initSlots, initLabel, initPtOrientation='portrait', l
                 <option value="portrait">▯ Verticale</option>
                 <option value="landscape">▭ Orizzontale</option>
               </select>
-              <p style={{fontSize:10,color:'var(--text3)',marginTop:3}}>
+              <p style={{fontSize:11,color:'var(--text3)',marginTop:3}}>
                 Layout visibile e usato solo nei profili con orientamento concorde.
               </p>
             </div>
@@ -466,9 +466,9 @@ function SlotEditorModal({ initSlots, initLabel, initPtOrientation='portrait', l
                     style={{
                       width:34, height:34, borderRadius:5, fontSize:13, fontWeight:600,
                       cursor:'pointer',
-                      border:`1px solid ${n===v?'var(--gold)':'var(--border)'}`,
-                      background: n===v ? 'var(--gold-dim)' : 'var(--bg3)',
-                      color: n===v ? 'var(--gold)' : 'var(--text2)',
+                      border:`1px solid ${n===v?'var(--accent)':'var(--border)'}`,
+                      background: n===v ? 'var(--accent-soft)' : 'var(--bg3)',
+                      color: n===v ? 'var(--accent)' : 'var(--text2)',
                     }}>{v}</button>
                 ))}
               </div>
@@ -479,17 +479,17 @@ function SlotEditorModal({ initSlots, initLabel, initPtOrientation='portrait', l
               onClick={()=>setMagnet(m=>!m)}
               style={{
                 padding:'10px 14px', borderRadius:7, cursor:'pointer',
-                border:`1px solid ${magnet?'rgba(212,170,90,0.4)':'var(--border)'}`,
-                background: magnet?'rgba(212,170,90,0.08)':'var(--bg3)',
+                border:`1px solid ${magnet?'rgba(21,93,69,0.4)':'var(--border)'}`,
+                background: magnet?'rgba(21,93,69,0.08)':'var(--bg3)',
                 display:'flex', alignItems:'center', gap:10,
               }}>
               <span style={{ fontSize:20 }}>{magnet ? '🧲' : '⬜'}</span>
               <div>
                 <p style={{ fontSize:12, fontWeight:600,
-                  color: magnet?'var(--gold)':'var(--text2)' }}>
+                  color: magnet?'var(--accent)':'var(--text2)' }}>
                   Magnete {magnet?'attivo':'disattivo'}
                 </p>
-                <p style={{ fontSize:10, color:'var(--text3)', marginTop:1 }}>
+                <p style={{ fontSize:11, color:'var(--text3)', marginTop:1 }}>
                   {magnet
                     ? `Snap entro ${SNAP_DIST}% al rilascio`
                     : 'Bordi liberi: puoi sovrapporre o lasciare spazi'}
@@ -500,10 +500,10 @@ function SlotEditorModal({ initSlots, initLabel, initPtOrientation='portrait', l
             {/* Slot coords table */}
             <div style={{ background:'var(--bg3)', borderRadius:6,
               border:'1px solid var(--border)', padding:'8px 10px' }}>
-              <p style={{ fontSize:10, color:'var(--text3)', fontFamily:'var(--font-mono)', marginBottom:6 }}>
+              <p style={{ fontSize:11, color:'var(--text3)', fontFamily:'var(--font-body)', marginBottom:6 }}>
                 Coordinate slot (%) · z-index = ordine:
               </p>
-              <table style={{ borderCollapse:'collapse', fontSize:10, fontFamily:'var(--font-mono)', width:'100%' }}>
+              <table style={{ borderCollapse:'collapse', fontSize:11, fontFamily:'var(--font-body)', width:'100%' }}>
                 <thead><tr style={{ color:'var(--text3)' }}>
                   {['','#','Tipo','X','Y','W','H'].map(h=>(
                     <th key={h} style={{ padding:'2px 4px', textAlign:'right', fontWeight:400 }}>{h}</th>
@@ -535,15 +535,15 @@ function SlotEditorModal({ initSlots, initLabel, initPtOrientation='portrait', l
                         cursor:'grab',
                       }}>
                       <td style={{ padding:'2px 3px', color:'var(--text3)', textAlign:'center', userSelect:'none' }}>⠿</td>
-                      <td style={{ padding:'2px 4px', color:'var(--gold)', textAlign:'right' }}>{i+1}</td>
+                      <td style={{ padding:'2px 4px', color:'var(--accent)', textAlign:'right' }}>{i+1}</td>
                       <td style={{ padding:'2px 4px', textAlign:'center' }}>
                         <button
                           onClick={()=>setSlots(ss=>ss.map((sl,si)=>si===i?{...sl,slot_type:sl.slot_type==='caption'?'photo':'caption'}:sl))}
                           title={s.slot_type==='caption'?'Slot didascalia (clicca per foto)':'Slot foto (clicca per didascalia)'}
-                          style={{fontSize:10,padding:'1px 4px',borderRadius:3,cursor:'pointer',border:'1px solid',
-                            borderColor:s.slot_type==='caption'?'#7eb8d4':'var(--border)',
-                            background:s.slot_type==='caption'?'rgba(126,184,212,0.15)':'var(--bg3)',
-                            color:s.slot_type==='caption'?'#7eb8d4':'var(--text3)'}}>
+                          style={{fontSize:11,padding:'1px 4px',borderRadius:3,cursor:'pointer',border:'1px solid',
+                            borderColor:s.slot_type==='caption'?'var(--info)':'var(--border)',
+                            background:s.slot_type==='caption'?'rgba(43,108,143,0.10)':'var(--bg3)',
+                            color:s.slot_type==='caption'?'var(--info)':'var(--text3)'}}>
                           {s.slot_type==='caption'?'T':'📷'}
                         </button>
                       </td>
@@ -554,13 +554,13 @@ function SlotEditorModal({ initSlots, initLabel, initPtOrientation='portrait', l
                   ))}
                 </tbody>
               </table>
-              <p style={{ fontSize:9, color:'var(--text3)', fontFamily:'var(--font-mono)', marginTop:6 }}>
+              <p style={{ fontSize:11, color:'var(--text3)', fontFamily:'var(--font-body)', marginTop:6 }}>
                 {slots.length} slot · {slots.filter(s=>s.h>s.w).length} vert · {slots.filter(s=>s.w>=s.h).length} orizz · {slots.filter(s=>s.slot_type==='caption').length} T
               </p>
-              <p style={{ fontSize:9, color:'#7eb8d4', marginTop:4 }}>
+              <p style={{ fontSize:11, color:'var(--info)', marginTop:4 }}>
                 📷 = slot foto &nbsp;·&nbsp; T = slot didascalia
               </p>
-              <p style={{ fontSize:9, color:'var(--text3)', marginTop:3 }}>
+              <p style={{ fontSize:11, color:'var(--text3)', marginTop:3 }}>
                 ⠿ Trascina righe per riordinare · primo = sotto, ultimo = sopra (z-index)
               </p>
             </div>
@@ -568,7 +568,7 @@ function SlotEditorModal({ initSlots, initLabel, initPtOrientation='portrait', l
 
           {/* ── Canvas ── */}
           <div>
-            <p style={{ fontSize:10, color:'var(--text3)', fontFamily:'var(--font-mono)', marginBottom:8 }}>
+            <p style={{ fontSize:11, color:'var(--text3)', fontFamily:'var(--font-body)', marginBottom:8 }}>
               Trascina i bordi dorati per ridimensionare:
             </p>
             <svg
@@ -576,7 +576,7 @@ function SlotEditorModal({ initSlots, initLabel, initPtOrientation='portrait', l
               width={canvasW} height={canvasH}
               style={{ display:'block', background:'#ede9e0', borderRadius:4,
                 border:'1px solid var(--border)', userSelect:'none',
-                boxShadow:'0 4px 20px rgba(0,0,0,0.22)', maxWidth:'100%' }}>
+                boxShadow:'var(--shadow)', maxWidth:'100%' }}>
 
               {/* Slot bodies */}
               {slots.map((s,i) => {
@@ -636,7 +636,7 @@ function SlotEditorModal({ initSlots, initLabel, initPtOrientation='portrait', l
               )}
 
             </svg>
-            <p style={{ fontSize:10, color:'var(--text3)', fontFamily:'var(--font-mono)', marginTop:6 }}>
+            <p style={{ fontSize:11, color:'var(--text3)', fontFamily:'var(--font-body)', marginTop:6 }}>
               Trascina interno → sposta · bordi dorati → ridimensiona · bordi indipendenti
             </p>
 
@@ -757,10 +757,10 @@ export default function PageTypeEditor({ pageTypes: initPTs, onChange, orientati
   })
 
   const chipStyle = (active) => ({
-    padding:'2px 8px', borderRadius:10, fontSize:10, cursor:'pointer',
-    border:`1px solid ${active?'var(--gold)':'var(--border)'}`,
-    background: active?'rgba(212,170,90,0.15)':'var(--bg3)',
-    color: active?'var(--gold)':'var(--text3)'
+    padding:'2px 8px', borderRadius:10, fontSize:11, cursor:'pointer',
+    border:`1px solid ${active?'var(--accent)':'var(--border)'}`,
+    background: active?'rgba(21,93,69,0.15)':'var(--bg3)',
+    color: active?'var(--accent)':'var(--text3)'
   })
 
   return (
@@ -785,19 +785,19 @@ export default function PageTypeEditor({ pageTypes: initPTs, onChange, orientati
       <div style={{ display:'flex', flexWrap:'wrap', gap:6, marginBottom:12,
         padding:'8px 10px', background:'var(--bg2)', borderRadius:7,
         border:'1px solid var(--border)' }}>
-        <span style={{fontSize:10,color:'var(--text3)',alignSelf:'center',marginRight:2}}>Formato:</span>
+        <span style={{fontSize:11,color:'var(--text3)',alignSelf:'center',marginRight:2}}>Formato:</span>
         {[['all','Tutti'],['portrait','▯ Verticale'],['landscape','▭ Orizzontale']].map(([v,l])=>(
           <button key={v} style={chipStyle(filterOrientation===v)} onClick={()=>setFilterOrientation(v)}>{l}</button>
         ))}
-        <span style={{fontSize:10,color:'var(--text3)',alignSelf:'center',marginLeft:6,marginRight:2}}>Stato:</span>
+        <span style={{fontSize:11,color:'var(--text3)',alignSelf:'center',marginLeft:6,marginRight:2}}>Stato:</span>
         {[['all','Tutti'],['active','● Attivi'],['manual-off','✗ Disattivati'],['auto-off','○ Auto-off']].map(([v,l])=>(
           <button key={v} style={chipStyle(filterStatus===v)} onClick={()=>setFilterStatus(v)}>{l}</button>
         ))}
-        <span style={{fontSize:10,color:'var(--text3)',alignSelf:'center',marginLeft:6,marginRight:2}}>Tipo:</span>
+        <span style={{fontSize:11,color:'var(--text3)',alignSelf:'center',marginLeft:6,marginRight:2}}>Tipo:</span>
         {[['all','Tutti'],['photo','Solo foto'],['caption','Con didascalie']].map(([v,l])=>(
           <button key={v} style={chipStyle(filterType===v)} onClick={()=>setFilterType(v)}>{l}</button>
         ))}
-        <span style={{fontSize:10,color:'var(--text3)',alignSelf:'center',marginLeft:6,marginRight:2}}>Foto:</span>
+        <span style={{fontSize:11,color:'var(--text3)',alignSelf:'center',marginLeft:6,marginRight:2}}>Foto:</span>
         {['all','1','2','3','4','5+'].map(v=>(
           <button key={v} style={chipStyle(filterCount===v)} onClick={()=>setFilterCount(v)}>{v==='all'?'Tutti':v}</button>
         ))}
