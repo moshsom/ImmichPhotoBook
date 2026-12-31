@@ -254,6 +254,9 @@ async def get_asset_original(asset_id: str, client=None) -> tuple[bytes, str]:
     return data, ct
 
 
+async def get_asset_print_original(asset_id: str) -> tuple[bytes, str]:
+    return await get_asset_original(asset_id)
+
 async def get_asset_detail(asset_id: str) -> dict:
     path = _resolve_path(asset_id)
     if not path:
@@ -310,3 +313,4 @@ async def fetch_assets_bulk(
 
 async def enrich_assets(assets: list[dict], fields: list[str] = None) -> list[dict]:
     return assets
+

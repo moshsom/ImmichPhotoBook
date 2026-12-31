@@ -22,6 +22,8 @@ Keep the upstream MIT license and stock Immich server. Work on the studio-next b
 
 - Added adaptive page-layout suggestions for one to eight photos: aspect-matched rows and columns, balanced grids, a hero image, a gallery inset, and single-photo options. The editor previews the actual photos and ranks suggestions by estimated crop fit using print-page dimensions, margins and gaps. The change is undoable and preserves source order, crop settings and overflow; mixed-content pages are deliberately excluded. Six layout-engine tests (14 frontend tests total). This is deterministic local composition, not a generative AI provider.
 
+- Added a dedicated calendar workspace in the same app: twelve editable months, two photo compositions, three themes, three print sizes, English/Italian month and day labels, week-start setting, family dates, album photo picker and non-destructive auto-fill. Separate server-persisted calendar projects and a twelve-page PDF export use an original-only download path (demo assets excepted), EXIF rotation, center crop and effective-resolution warnings. HEIC decoder added to container requirements; real Immich originals and print provider formats still need integration testing. Eight new tests (28 total). Calendar previews approximate PDF typography and do not yet provide custom per-month crops, multi-photo grids, holidays or print-service ordering.
+
 ## Quality gates
 - Unit tests and integration tests with demo/sample assets.
 - Visual and accessibility checks for desktop/tablet, and reliable PDF preflight.

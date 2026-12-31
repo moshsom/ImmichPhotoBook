@@ -23,6 +23,7 @@ import ProfilesPage from './pages/ProfilesPage'
 import AlbumsPage from './pages/AlbumsPage'
 import PreviewPage from './pages/PreviewPage'
 import DeepConfigPage from './pages/DeepConfigPage'
+import CalendarPage from './pages/CalendarPage'
 
 function Shell() {
   const t = useT()
@@ -76,6 +77,7 @@ function Shell() {
     { path: '/profiles', label: t.nav.profiles,   icon: '📐' },
     { path: '/albums',   label: t.nav.albums,     icon: '🖼️' },
     { path: '/preview',  label: t.nav.preview,    icon: '📖' },
+    { path: '/calendar', label: t.calendar.title, icon: '🗓️' },
     ...(devTools ? [{ path: '/deep-config', label: t.nav.deepConfig, icon: '🔧' }] : []),
   ]
 
@@ -188,6 +190,7 @@ function Shell() {
           <Route path="/profiles/:pid" element={<ProfilesPage />} />
           <Route path="/albums"   element={<AlbumsPage />} />
           <Route path="/preview"  element={<PreviewPage devTools={devTools} />} />
+          <Route path="/calendar" element={<CalendarPage />} />
           <Route path="/deep-config" element={<DeepConfigPage />} />
         </Routes>
         </SourceContext.Provider>
@@ -203,3 +206,4 @@ export default function App() {
     </BrowserRouter>
   )
 }
+

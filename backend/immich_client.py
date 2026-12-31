@@ -177,6 +177,18 @@ async def get_asset_original(
             return await _do(c)
     return await _do(_client)
 
+async def get_asset_print_original(asset_id: str) -> tuple[bytes, str]:
+    """Fetch the actual original, without falling back to an edited preview."""
+    if DEMO_MODE:
+        return await _demo_fetch_image(asset_id, hires=True), "image/jpeg"
+    async with _make_client(180.0) as client:
+        r = await client.get(
+            f"{get_base_url()}/assets/{asset_id}/original",
+            headers={**get_headers(), "Accept": "*/*"},
+        )
+        r.raise_for_status()
+        return r.content, r.headers.get("content-type", "application/octet-stream")
+
 async def update_asset_description(asset_id: str, description: str) -> bool:
     if DEMO_MODE:
         return True
@@ -306,3 +318,4 @@ async def enrich_assets(assets: list[dict], fields: list[str] = None) -> list[di
             await asyncio.gather(*[fetch_one(start + i, a) for i, a in enumerate(batch)])
 
     return enriched
+

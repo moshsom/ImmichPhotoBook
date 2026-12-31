@@ -8,6 +8,7 @@ from fastapi.responses import Response, FileResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
+from calendar_studio import CalendarDraft, CalendarPDF
 
 import config_loader
 import source_router as ic
@@ -74,6 +75,7 @@ CACHE_DIR    = DATA_DIR / "cache"
 EXPORT_DIR   = DATA_DIR / "exports"
 PROJECTS_DIR = DATA_DIR / "projects"
 PRESETS_DIR  = DATA_DIR / "presets"
+CALENDARS_DIR = DATA_DIR / "calendars"
 SMART_CONFIG_PATH = DATA_DIR / "smart_config.json"
 
 def _compute_dhash(img_bytes: bytes, size: int = 8) -> int | None:
@@ -87,7 +89,7 @@ def _compute_dhash(img_bytes: bytes, size: int = 8) -> int | None:
     except Exception:
         return None
 
-for d in [PROFILES_DIR, CACHE_DIR, EXPORT_DIR, PROJECTS_DIR, PRESETS_DIR]:
+for d in [PROFILES_DIR, CACHE_DIR, EXPORT_DIR, PROJECTS_DIR, PRESETS_DIR, CALENDARS_DIR]:
     d.mkdir(parents=True, exist_ok=True)
 
 if _DEMO_MODE:
@@ -1224,6 +1226,60 @@ async def delete_project(pid: str):
         path.unlink()
     return {"ok": True}
 
+# ─── CALENDAR STUDIO ──────────────────────────────────────────────────────────
+
+@app.get("/api/calendars")
+async def list_calendars():
+    result = []
+    for path in sorted(CALENDARS_DIR.glob("*.json"), key=lambda p: -p.stat().st_mtime):
+        try:
+            draft = CalendarDraft.model_validate_json(path.read_text())
+            result.append({"id": path.stem, "name": draft.name, "year": draft.year})
+        except (ValueError, OSError):
+            continue
+    return result
+
+@app.post("/api/calendars")
+async def create_calendar(draft: CalendarDraft):
+    pid = uuid.uuid4()
+    (CALENDARS_DIR / f"{pid}.json").write_text(draft.model_dump_json())
+    return {"id": str(pid)}
+
+@app.get("/api/calendars/{pid}")
+async def load_calendar(pid: uuid.UUID):
+    path = CALENDARS_DIR / f"{pid}.json"
+    if not path.is_file():
+        raise HTTPException(404, "Calendar not found")
+    return CalendarDraft.model_validate_json(path.read_text())
+
+@app.put("/api/calendars/{pid}")
+async def update_calendar(pid: uuid.UUID, draft: CalendarDraft):
+    path = CALENDARS_DIR / f"{pid}.json"
+    if not path.is_file():
+        raise HTTPException(404, "Calendar not found")
+    temp = CALENDARS_DIR / f"{pid}.{uuid.uuid4()}.tmp"
+    temp.write_text(draft.model_dump_json())
+    temp.replace(path)
+    return {"id": str(pid)}
+
+@app.post("/api/calendar-export")
+async def export_calendar(draft: CalendarDraft, _rl: None = Depends(rl_export)):
+    pdf = CalendarPDF(draft)
+    for month, aid in enumerate(draft.photos, start=1):
+        try:
+            raw = None
+            if aid:
+                raw, _ = await ic.get_asset_print_original(aid)
+            await asyncio.to_thread(pdf.add_month, raw)
+        except Exception:
+            logger.exception("Calendar photo/render failure for month %s", month)
+            raise HTTPException(422, f"Unable to render month {month}. Check its original photo.")
+    data = await asyncio.to_thread(pdf.finish)
+    return Response(data, media_type="application/pdf", headers={
+        "Content-Disposition": f'attachment; filename="calendar-{draft.year}.pdf"',
+        "X-Calendar-Warnings": ",".join(pdf.warnings),
+    })
+
 # ─── SERVE FRONTEND ──────────────────────────────────────────────────────────
 
 # Search multiple locations: Docker path, local dev paths
@@ -1351,3 +1407,4 @@ else:
     @app.get("/")
     async def root():
         return {"status": "API running", "message": "Frontend not built. Run: cd frontend && npm run build"}
+
