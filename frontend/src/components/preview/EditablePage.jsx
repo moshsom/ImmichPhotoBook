@@ -643,6 +643,10 @@ export default function EditablePage({ page, pageIdx, profile, allPageTypes,
                 const TEXT_PRESETS = ['#ffffff','#f0ede6','#e8e4d0','#d4aa5a','#a8cfe8','#c8a0e8','#a8e0b0','#111116']
                 const BG_PRESETS   = ['#111116','#13141a','#1a1a2e','#0a0a0e','transparent','#f0ece4','#2a1a0e','#1a2a1a']
                 const FONTS = [
+                  ['pb-body',                             'Hanken'],
+                  ['pb-caveat',                           'Caveat'],
+                  ['pb-cormorant',                        'Cormorant'],
+                  ['pb-youngserif',                       'Young Serif'],
                   ['Georgia, serif',                     'Georgia'],
                   ['"Playfair Display", Georgia, serif',  'Playfair'],
                   ['"Helvetica Neue", Arial, sans-serif', 'Helvetica'],

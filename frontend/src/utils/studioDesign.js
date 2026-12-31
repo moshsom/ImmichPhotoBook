@@ -1,5 +1,6 @@
 import { suggestEditorialLayouts, applyEditorialLayout } from './editorialLayouts.js'
 import { migrateCoverConfig } from '../components/CoverConfig.js'
+import { FONTS } from '../studio/fonts.js'
 
 export const STUDIO_THEMES = [
   {name:'Editorial',paper:'#f7f4ed',ink:'#34312d',font:'serif',align:'left',italic:false,preferred_layout:'gallery'},
@@ -26,7 +27,8 @@ export function normalizeTheme(theme){
       typeof theme.italic!=='boolean'||!STYLES.includes(theme.preferred_layout))return null
   const ink=contrast(theme.paper,theme.ink)>=4.5?theme.ink:
     contrast(theme.paper,'#000000')>=contrast(theme.paper,'#ffffff')?'#000000':'#ffffff'
-  return {...theme,name:theme.name.trim().slice(0,60),ink}
+  const {display,...rest}=theme
+  return {...rest,...(FONTS[display]?{display}:{}),name:theme.name.trim().slice(0,60),ink}
 }
 export function pagePaper(page,fallback='#f0ece4'){
   return HEX.test(page?._studio_theme?.paper||'')?page._studio_theme.paper:fallback
@@ -46,10 +48,14 @@ export function buildDesignContext(layout,currentPage,scope,photoAspects){
 export function designRequest(context,prompt,currentTheme=null,priorBriefs=[]){
   // Large books get theme-driven fallback layouts for pages beyond this sample.
   const sampled=context.length<=80?context:Array.from({length:80},(_,i)=>context[Math.floor(i*context.length/80)])
-  return {prompt,current_theme:normalizeTheme(currentTheme),prior_briefs:priorBriefs.slice(-4).map(p=>p.slice(0,1000)),pages:sampled.map(({page_id,photos,captions,candidates})=>({page_id,photos,captions,
+  const theme=normalizeTheme(currentTheme)
+  const current_theme=theme&&Object.fromEntries(['name','paper','ink','font','align','italic','preferred_layout'].map(k=>[k,theme[k]]))
+  return {prompt,current_theme,prior_briefs:priorBriefs.slice(-4).map(p=>p.slice(0,1000)),pages:sampled.map(({page_id,photos,captions,candidates})=>({page_id,photos,captions,
     options:[{style:'keep',fit:0,known:false},...candidates.map(o=>({style:o.style,fit:o.fit,known:o.known===photos}))]}))}
 }
 export function themeCaptionStyle(theme){
+  // Designed looks use the fonts that ship with the app, so screen and print match.
+  if(theme.display)return {bg:'transparent',color:theme.ink,font:theme.display==='caveat'?'pb-caveat':'pb-body',align:theme.align,italic:false}
   return {bg:'transparent',color:theme.ink,font:{serif:'Georgia, serif',sans:'Arial, sans-serif',mono:'Courier, monospace'}[theme.font],
     align:theme.align,italic:theme.italic}
 }

@@ -201,10 +201,15 @@ a.product:hover .product-stage { background: var(--accent-soft); }
 .choice small { font-size: 13px; color: var(--text3); }
 .format-shape { flex-shrink: 0; display: grid; place-items: center; width: 56px; height: 56px; }
 .format-shape i { display: block; background: var(--bg3); border: 1px solid var(--border-strong); }
+.choice-section h3 { font-size: 15px; margin: 22px 0 12px; }
+.book-title { display: block; max-width: 420px; margin-bottom: 20px; }
+.book-title span { display: block; margin-bottom: 6px; font-weight: 600; font-size: 15px; }
+.choice-section .ask { max-width: 560px; }
+.choice-section .ask .btn { align-self: flex-start; }
+.cover-sample { display: grid; place-items: center; flex: 1; padding: 6px 0; }
+.cover-sample > div { box-shadow: 0 0 0 1px var(--border), var(--shadow); }
+.style-grid .choice strong { text-align: center; }
 .style-grid .choice { flex-direction: column; align-items: stretch; gap: 10px; padding: 10px; }
-.style-sample { display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 4px; border: 1px solid var(--border); aspect-ratio: 1.15; }
-.style-sample .art-photo { flex: 1; }
-.style-sample span:last-child { font-size: 13px; line-height: 1.2; }
 .option-row { display: flex; align-items: center; justify-content: space-between; gap: 12px 24px; flex-wrap: wrap; padding: 14px 0; border-top: 1px solid var(--border); }
 .option-row .form-select { width: auto; min-width: 180px; }
 @media (max-width: 640px) {

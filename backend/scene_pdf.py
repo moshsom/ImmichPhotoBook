@@ -108,10 +108,44 @@ def ink(value, opacity=1):
     return Color(color.red, color.green, color.blue, alpha=opacity)
 
 
-def _register_fonts():
+def register_fonts():
     for path in FONT_DIR.glob("*.ttf"):
         if f"pb-{path.stem}" not in pdfmetrics.getRegisteredFontNames():
             pdfmetrics.registerFont(TTFont(f"pb-{path.stem}", str(path)))
+
+
+PRINT_FONTS = {path.stem for path in FONT_DIR.glob("*.ttf")}
+EMOJI = re.compile("[\U0001F000-\U0001FAFF\u2600-\u27BF\u2B00-\u2BFF\u200D\uFE0F]")
+
+
+def printable(text):
+    """The print fonts have no emoji. Leave them out instead of printing empty boxes."""
+    return re.sub(" {2,}", " ", EMOJI.sub("", text)).strip()
+
+
+def draw_path(c, d, fill, stroke, width, opacity=1):
+    path = c.beginPath()
+    for command, body in re.findall(r"([MLCZ])([^MLCZ]*)", d):
+        v = [float(x) for x in body.split()]
+        if command == "Z":
+            path.close()
+        elif command == "M" and len(v) == 2:
+            path.moveTo(*v)
+        elif command == "L" and len(v) == 2:
+            path.lineTo(*v)
+        elif command == "C" and v and len(v) % 6 == 0:
+            for i in range(0, len(v), 6):
+                path.curveTo(*v[i:i + 6])
+        else:
+            raise ValueError("Unsupported path data")
+    if fill:
+        c.setFillColor(ink(fill, opacity))
+    if stroke:
+        c.setStrokeColor(ink(stroke, opacity))
+        c.setLineWidth(width)
+        c.setLineCap(1)
+        c.setLineJoin(1)
+    c.drawPath(path, stroke=bool(stroke), fill=bool(fill), fillMode=1)
 
 
 def crop_photo(raw, w, h, fx=0.5, fy=0.42, zoom=1.0):
@@ -137,7 +171,7 @@ class ScenePDF:
     """Pages are drawn with the y axis pointing down, like the browser does."""
 
     def __init__(self, title):
-        _register_fonts()
+        register_fonts()
         self.buffer = io.BytesIO()
         self.c = canvas.Canvas(self.buffer, pageCompression=1)
         self.c.setTitle(title)
@@ -181,28 +215,7 @@ class ScenePDF:
         c.translate(n.x, n.y)
         c.scale(-n.s if n.flip else n.s, n.s)
         c.rotate(n.deg)
-        path = c.beginPath()
-        for command, body in re.findall(r"([MLCZ])([^MLCZ]*)", n.d):
-            v = [float(x) for x in body.split()]
-            if command == "Z":
-                path.close()
-            elif command == "M" and len(v) == 2:
-                path.moveTo(*v)
-            elif command == "L" and len(v) == 2:
-                path.lineTo(*v)
-            elif command == "C" and v and len(v) % 6 == 0:
-                for i in range(0, len(v), 6):
-                    path.curveTo(*v[i:i + 6])
-            else:
-                raise ValueError("Unsupported path data")
-        if n.fill:
-            c.setFillColor(ink(n.fill, n.opacity))
-        if n.stroke:
-            c.setStrokeColor(ink(n.stroke, n.opacity))
-            c.setLineWidth(n.sw)
-            c.setLineCap(1)
-            c.setLineJoin(1)
-        c.drawPath(path, stroke=bool(n.stroke), fill=bool(n.fill), fillMode=1)
+        draw_path(c, n.d, n.fill, n.stroke, n.sw, n.opacity)
 
     def _text(self, n, _):
         c = self.c

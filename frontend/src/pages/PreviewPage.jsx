@@ -725,7 +725,7 @@ export default function PreviewPage({ devTools = false }) {
         pages:layout.pages,
         locations:layout.locations||[],
         date_range:layout.album.dateRange||'',
-        count_label:t.divider.defaultPhotoCount(layout.album.assetCount||0),
+        count_label:t.divider.defaultPhotoCount(layout.album.assetCount||0), album_name: layout.album?.albumName || '',
         photo_transforms:photoTransforms,
         cover_override:coverOverride,
         profile_override:profileOverride,
@@ -809,7 +809,8 @@ export default function PreviewPage({ devTools = false }) {
   const coverSwatch = side => {
     const thumbH = Math.round(_ph*0.052), thumbW = Math.round(_pw*0.052)
     const cover = migrateCoverConfig(profile?.cover,profile?.cover_style)
-    return <span className="thumb" style={{width:thumbW,height:thumbH,background:cover[side]?.bg||'#0a0a0e'}}/>
+    return <span className="thumb"><DividerCanvas readOnly style={cover[side]} canvasW={thumbW} canvasH={thumbH}
+      albumInfo={{albumName:layout.album.albumName,assetCount:layout.album.assetCount,dateRange:layout.album.dateRange}}/></span>
   }
   const bookmark = (idx,label,side) => (
     <div className={`page-thumb-item${currentPage===idx?' active':''}`} role="button" tabIndex={0}
@@ -886,7 +887,9 @@ export default function PreviewPage({ devTools = false }) {
                   style={{opacity:sidebarDrag===idx?0.45:1}}
                   onClick={()=>openPage(idx)} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();openPage(idx)}}}>
                   <span className="page-num">{idx+1}</span>
-                  <span className="thumb"><MiniPage page={page} profile={profile} scale={0.052}/></span>
+                  <span className="thumb">{page._album_divider
+                    ?<DividerCanvas readOnly style={migrateDividerStyle(page._divider_style)} albumInfo={page._album_info} canvasW={Math.round(_pw*0.052)} canvasH={Math.round(_ph*0.052)}/>
+                    :<MiniPage page={page} profile={profile} scale={0.052}/>}</span>
                   <div style={{flex:1,minWidth:0}}>
                     <p>{page._album_divider?page._album_info?.albumName||t.albums.multiAlbumCover:page._album_separator?t.albums.blankPage:tp.photoCount(photos)}</p>
                     {empty>0&&<p>{tp.emptySlots(empty)}</p>}

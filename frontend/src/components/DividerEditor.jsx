@@ -15,6 +15,7 @@
  *   default DividerEditor     — full editor (ProfilesPage)
  */
 
+import { FONTS, DISPLAY_FONTS, family, measure, printable, useFonts } from '../studio/fonts'
 import { useState, useRef, useEffect, useCallback } from 'react'
 import { createPortal } from 'react-dom'
 import axios from 'axios'
@@ -90,6 +91,7 @@ const EL_META_ICONS = {
   text_custom: { icon:'✏️', block:false },
   map:         { icon:'🗺', block:true  },
   photo:       { icon:'📷', block:true  },
+  art:         { icon:'✿',  block:true  },
 }
 
 function elMeta(type, td) {
@@ -102,10 +104,13 @@ function elMeta(type, td) {
     text_custom: td.elCustomText,
     map:         td.elMap,
     photo:       td.elPhoto,
+    art:         td.elArt,
   }
   return { ...m, label: labels[type] || type }
 }
 
+// Fonts shared with calendars, cards and prints. The PDF uses the same files.
+const printFont = key => key === 'body' || FONTS[key] ? key : null
 const FONT_FAMILY = {
   display: 'var(--print-sans)',
   serif:   'Georgia, "Times New Roman", serif',
@@ -193,6 +198,7 @@ export function DividerCanvas({
   readOnly = false,
   dividerMapUrl,
 }) {
+  const fontsReady = useFonts()
   const td  = useT().divider
   const ds  = style || DEFAULT_DIVIDER_STYLE
   const ai  = albumInfo || {}
@@ -325,7 +331,22 @@ export function DividerCanvas({
         const isBlk = meta.block
         const isSel = el.id === selectedId
 
+        if (el.type === 'art') return (
+          <svg key={el.id} viewBox="-50 -50 100 100" aria-hidden="true"
+            style={{ position:'absolute', left:`${el.x}%`, top:`${el.y}%`, width:`${el.w||7}%`, transform:'translate(-50%,-50%)',
+              opacity:(el.opacity??100)/100, zIndex:zIdx, cursor:readOnly?'default':'move', ...selRing(el.id) }}
+            onMouseDown={e => beginDrag(e, el.id)} onClick={e => { e.stopPropagation(); onSelect?.(el.id) }}>
+            {(el.parts||[]).map((p, i) => <path key={i} d={p.d} fill={p.fill||'none'} stroke={p.stroke} strokeWidth={p.width} strokeLinecap="round" strokeLinejoin="round"/>)}
+          </svg>
+        )
+
         if (!isBlk) {
+          const key = printFont(el.font)
+          const raw = previewText(el)
+          const shown = key ? printable(el.caps ? String(raw).toUpperCase() : raw) : raw
+          let fontSize = (el.font_size||3) / 100 * canvasH
+          // Long titles get smaller instead of being cut off. Same rule as in pdf_generator.py.
+          if (key && fontsReady) fontSize *= Math.min(1, canvasW * .88 / Math.max(1, measure(shown, key, fontSize)))
           const TX = { left:'translate(0,-50%)', center:'translate(-50%,-50%)', right:'translate(-100%,-50%)' }
           const tx = TX[el.align||'center'] || 'translate(-50%,-50%)'
           return (
@@ -333,15 +354,16 @@ export function DividerCanvas({
               style={{ position:'absolute',
                 left:`${el.x}%`, top:`${el.y}%`,
                 transform: tx,
-                fontFamily: FONT_FAMILY[el.font||'sans'],
-                fontSize: (el.font_size||3) / 100 * canvasH,
-                fontWeight: el.type === 'title' ? 700 : 400,
+                fontFamily: key ? family(key) : FONT_FAMILY[el.font||'sans'],
+                fontSize,
+                fontWeight: !key && el.type === 'title' ? 700 : 400,
+                ...(key ? { fontKerning:'none', fontVariantLigatures:'none', lineHeight:'normal' } : {}),
                 color: el.color||'#fff',
                 opacity: (el.opacity??100) / 100,
                 textAlign: el.align||'center',
                 whiteSpace: el.type === 'text_custom' ? 'pre-line' : 'nowrap',
-                maxWidth:'90%',
-                overflow:'hidden',
+                maxWidth: key ? undefined : '90%',
+                overflow: key ? 'visible' : 'hidden',
                 textOverflow: el.type === 'text_custom' ? 'clip' : 'ellipsis',
                 cursor: readOnly ? 'default' : 'move',
                 pointerEvents:'auto', zIndex: zIdx,
@@ -350,7 +372,7 @@ export function DividerCanvas({
               onMouseDown={e => beginDrag(e, el.id)}
               onClick={e => { e.stopPropagation(); onSelect?.(el.id) }}
             >
-              {previewText(el)}
+              {shown}
             </div>
           )
         }
@@ -370,7 +392,7 @@ export function DividerCanvas({
               transform:'translate(-50%,-50%)',
               width:`${el.w||40}%`, height:`${el.h||30}%`,
               background: (hasPhoto || hasMap) ? 'transparent' : bgColor,
-              border: isSel ? '1px solid var(--success)' : `1px dashed rgba(255,255,255,${0.25 * opct + 0.05})`,
+              border: readOnly ? 'none' : isSel ? '1px solid var(--success)' : `1px dashed rgba(255,255,255,${0.25 * opct + 0.05})`,
               display:'flex', alignItems:'center', justifyContent:'center',
               cursor: readOnly ? 'default' : 'move',
               pointerEvents:'auto', zIndex: zIdx,
@@ -483,6 +505,8 @@ function TextElProps({ el, onChange }) {
           <option value="serif">{td.fontSerif}</option>
           <option value="sans">{td.fontSans}</option>
           <option value="mono">{td.fontMono}</option>
+          <option value="body">Hanken Text</option>
+          {DISPLAY_FONTS.map(key => <option key={key} value={key}>{FONTS[key].name}</option>)}
         </select>
       </Row>
       <Row label={td.sizeLabel((el.font_size||3).toFixed(1))}>

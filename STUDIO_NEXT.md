@@ -54,7 +54,7 @@ Keep the upstream MIT license and stock Immich server. Work on the studio-next b
 
 ### Premium light redesign (roadmap P1)
 - New light design system in `frontend/src/styles/main.css`: white surfaces, one green accent, bundled Hanken Grotesk (no Google Fonts request), visible focus, reduced-motion support. Printed fonts and colors are separate from the interface.
-- Home shows Books, Calendars, Cards and Prints. Cards and Prints are marked "In development" and are not clickable. Saved books and calendars reopen from Home.
+- Home shows Books, Calendars, Cards and Prints. Saved projects of every kind reopen from Home and can be deleted there.
 - Guided book flow: choose albums, choose size and style, edit, review and export. The chosen style is applied to pages, captions, cover, spine and section pages, and kept when pages are recalculated.
 - Editor: large canvas, collapsible page and photo panels, undo/redo and zoom always visible, phone layout with overlay panels. English and Italian labels are checked for parity by a test.
 - Fixed: calendar page crash; custom page sizes exported at the wrong size; a new book could auto-save over the previously open project; saving a layout could overwrite the shared print format's cover; the default quality filter dropped every photo below 5 MP; white edges and Italian-only text on printed section pages.
@@ -64,3 +64,12 @@ Keep the upstream MIT license and stock Immich server. Work on the studio-next b
 ### Import birthdays into calendars
 - "Import birthdays" in the calendar workspace reads contact files (.vcf), calendar files (.ics) and Google Calendar's .zip export from iPhone, Google or Mac. Files are parsed in the browser and never uploaded; only the dates picked in the review step are saved with the calendar.
 - Yearly dates are preselected, one-off events of that year are optional, and weekly or monthly routines are skipped. Labels follow the calendar's language and are limited to 40 characters per day. It is a one-time import, not a live sync.
+
+### Designed calendars, cards, prints and book covers
+- Calendars, cards and wall prints share one editor (`frontend/src/studio/`). Picking albums is enough: the server drops screenshots and near-duplicates, ranks the photos, finds faces and main colors, and the browser deals photos to the month they were taken in and lays out every page.
+- `buildScene()` turns a page into rectangles, paths, photos and lines of text in points. `SceneView.jsx` draws that list on screen and `backend/scene_pdf.py` draws the same list in the PDF, with the same bundled fonts (`backend/print_fonts`, SIL OFL). There is no second layout engine to keep in step.
+- Eleven looks, three looks made from the colors of the chosen photos, and "Describe a look". With `STUDIO_OLLAMA_MODEL` and `STUDIO_OLLAMA_URL` set, the local model receives the words and up to three color values, never photos. Without it, or if it fails, the words are matched to a look and its colors.
+- One to nine photos per page (snapshots, full page, edge to edge or with margins), pan and zoom, swap, text in ten fonts, stickers, photos on single days, imported birthdays, undo and redo, automatic saving, low-resolution warnings on export. Calendars saved by the first version are converted when opened.
+- Books use the same looks for cover, spine, section pages, paper and captions, both when a book is made and in the designer. The cover uses the best photo of the albums and an editable title that shrinks to fit.
+- Fixed: a moved photo on a cover or section page printed in a different position than shown.
+- Not tested yet: a live Ollama model, a real Immich library and a printed proof. The PDF of calendars, cards and prints is trim size without bleed.

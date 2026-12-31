@@ -27,6 +27,7 @@ from reportlab.lib.utils import ImageReader
 from reportlab.pdfbase import pdfmetrics
 from config_loader import cfg
 from ai_designer import paper_color
+from scene_pdf import PRINT_FONTS, draw_path, ink, printable, register_fonts
 from print_preflight import element_photos, COVER_FACES
 from page_sizes import profile_size_mm
 
@@ -106,8 +107,9 @@ def _prepare_image(
         # Positive pan_y → image shifts down in CSS → shows top of image → larger oy (ReportLab y-up).
         center_ox = (draw_w - slot_w_pt) / 2
         center_oy = (draw_h - slot_h_pt) / 2
-        ox = center_ox - (pan_x / 100.0) * eff_zoom * slot_w_pt
-        oy = center_oy + (pan_y / 100.0) * eff_zoom * slot_h_pt
+        # The browser moves the photo by a share of the part that overflows the frame.
+        ox = center_ox * (1 - pan_x / 50.0)
+        oy = center_oy * (1 + pan_y / 50.0)
     else:
         # pan_x/pan_y in 0-100 range: 0=top/left, 50=center, 100=bottom/right
         # ReportLab is y-up; CSS is y-down → Y pan must be inverted (1-pan_fy)
@@ -130,8 +132,8 @@ def _prepare_image(
         if frontend_pan:
             center_ox = (draw_w - slot_w_pt) / 2
             center_oy = (draw_h - slot_h_pt) / 2
-            ox = center_ox - (pan_x / 100.0) * eff_zoom * slot_w_pt
-            oy = center_oy + (pan_y / 100.0) * eff_zoom * slot_h_pt
+            ox = center_ox * (1 - pan_x / 50.0)
+            oy = center_oy * (1 + pan_y / 50.0)
         else:
             ox = (draw_w - slot_w_pt) * pan_fx
             oy = (draw_h - slot_h_pt) * (1.0 - pan_fy)
@@ -258,6 +260,30 @@ _DIVIDER_FONTS = {
 }
 
 
+def _print_font(name: str, text: str) -> str:
+    """Shared print font for a text, or the plain text font if it lacks some letters."""
+    register_fonts()
+    known = pdfmetrics.getFont(name).face.charToGlyph
+    return name if all(ord(ch) in known for ch in text) else "pb-body"
+
+
+def _draw_print_text(c, text: str, font: str, size: float, color: str, opacity: float,
+                     x: float, y: float, align: str, max_w: float, caps: bool = False) -> None:
+    """One line, centered on y the way the browser centers it, made smaller if it is too wide."""
+    text = printable(text.upper() if caps else text)
+    if not text:
+        return
+    font = _print_font(f"pb-{font}", text)
+    size *= min(1, max_w / max(1, c.stringWidth(text, font, size)))
+    ascent, descent = pdfmetrics.getAscentDescent(font, size)
+    c.saveState()
+    c.setFillColor(ink(color, opacity))
+    c.setFont(font, size)
+    draw = {"left": c.drawString, "right": c.drawRightString}.get(align, c.drawCentredString)
+    draw(x, y - (ascent + descent) / 2, text)
+    c.restoreState()
+
+
 def _draw_divider_page(c: canvas.Canvas, page: dict,
                        processed_cache: dict,
                        pw: float, ph: float,
@@ -311,7 +337,7 @@ def _draw_divider_page(c: canvas.Canvas, page: dict,
     lines    = ds.get("lines") or []
 
     # ── Fallback: old format (no elements key) ────────────────────────────────
-    if not elements:
+    if ds.get("elements") is None:
         accent     = ds.get("accent_color", "#d4aa5a")
         text_color = ds.get("text_color",   "#f0ede6")
         cx, cy = pw / 2, ph / 2
@@ -398,6 +424,9 @@ def _draw_divider_page(c: canvas.Canvas, page: dict,
             text = _text_for(etype, el)
             if not text:
                 continue
+            if el.get("font") in PRINT_FONTS:
+                _draw_print_text(c, text, el["font"], fs_pt, color, opacity, ex, ey, align, _pw_c * 0.88, bool(el.get("caps")))
+                continue
             font_name = _DIVIDER_FONTS.get(el.get("font", "sans"), "Helvetica")
             if etype == "title":
                 font_name = "Helvetica-Bold"
@@ -412,6 +441,15 @@ def _draw_divider_page(c: canvas.Canvas, page: dict,
                 c.drawRightString(ex, base_y, text)
             else:
                 c.drawString(ex, base_y, text)
+            c.restoreState()
+
+        elif etype == "art":
+            c.saveState()
+            c.translate(ex, ey)
+            scale = el.get("w", 7) / 100 * _pw_c / 100
+            c.scale(scale, -scale)
+            for part in el.get("parts") or []:
+                draw_path(c, part.get("d", ""), part.get("fill"), part.get("stroke"), part.get("width", 1), opacity)
             c.restoreState()
 
         elif etype == "map" and map_image:
@@ -518,7 +556,8 @@ def _draw_spine_pdf(c: canvas.Canvas,
     if spine.get("title_enabled", True) and album_name:
         items.append({"pos": spine.get("title_pos", "center"), "text": album_name,
                        "color": spine.get("title_color", "#f0ede6"),
-                       "size": spine.get("title_size_pct", 2.5), "font": "Helvetica-Bold"})
+                       "size": spine.get("title_size_pct", 2.5),
+                       "font": _print_font("pb-" + spine["font"], album_name) if spine.get("font") in PRINT_FONTS else "Helvetica-Bold"})
     if spine.get("subtitle_enabled") and album_name:
         items.append({"pos": spine.get("subtitle_pos", "center"), "text": "—",
                        "color": spine.get("subtitle_color", "#b8b0a0"),
@@ -824,6 +863,7 @@ def _render_caption_slot(c: canvas.Canvas, item: dict,
     lh_mult  = float(cs.get("lineHeight", 1.45) or 1.45)
     font_str = (cs.get("font") or "Georgia").lower()
 
+    print_font = font_str[3:] if font_str.startswith("pb-") and font_str[3:] in PRINT_FONTS else None
     if "courier" in font_str or "mono" in font_str:
         base = "Courier"
     elif any(k in font_str for k in ("helvetica", "arial", "sans", "montserrat")):
@@ -845,8 +885,12 @@ def _render_caption_slot(c: canvas.Canvas, item: dict,
         c.rect(x, y, w, h, fill=1, stroke=0)
 
     text = (item.get("text") or "").strip()
+    if print_font:
+        text = printable(text)
     if not text:
         return
+    if print_font:
+        font_name = _print_font(f"pb-{print_font}", text.replace("\n", " "))
 
     font_size = min(_mm(size_px * cfg('pdf', 'caption_font_size_factor')), h / 5)
     font_size = max(font_size, _mm(3))

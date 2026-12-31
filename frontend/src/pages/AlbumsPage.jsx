@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useContext } from 'react'
+import { useState, useEffect, useRef, useContext, useMemo } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { createPortal } from 'react-dom'
 import axios from 'axios'
@@ -8,7 +8,10 @@ import { SourceContext } from '../App'
 import AIPhotoPicker from '../components/AIPhotoPicker'
 import FlowSteps from '../components/FlowSteps'
 import Icon from '../components/Icon'
-import { STUDIO_THEMES, applyBookStyle } from '../utils/studioDesign'
+import { BOOK_THEMES, bookTheme, bookCover, designBook } from '../utils/bookLooks'
+import { looksFromPalette } from '../studio/looks'
+import LookPrompt from '../studio/LookPrompt'
+import { DividerCanvas } from '../components/DividerEditor'
 import { startDraft } from '../utils/bookSession'
 import { getPageDims } from '../utils/pageGeometry'
 
@@ -389,7 +392,10 @@ export default function AlbumsPage() {
   const [generating, setGenerating]       = useState(false)
   const [cancelConfirm, setCancelConfirm]  = useState(false)  // show 'Sei sicuro?' inline
   const [step, setStep]                   = useState('photos')
-  const [style, setStyle]                 = useState(null)     // theme name | 'format' | null = default
+  const [style, setStyle]                 = useState(null)     // book theme | 'format' | null = default
+  const [made, setMade]                   = useState([])       // looks made from a description
+  const [title, setTitle]                 = useState('')
+  const [picked, setPicked]               = useState(null)     // best photos and colors of the chosen albums
   const abortRef = useRef(null)  // AbortController for the current request
   const [error, setError]                 = useState(null)
   const [stadiaKeySet, setStadiaKeySet]   = useState(false)
@@ -418,8 +424,18 @@ export default function AlbumsPage() {
 
   const format = profiles.find(p => p.id === selectedProfile)
   // A print format with its own cover or section pages keeps that look unless a style is picked.
-  const styleId = style || (format?.cover?.front || format?.divider_style ? 'format' : 'Modern')
-  const theme = STUDIO_THEMES.find(x => x.name === styleId) || null
+  const chosenStyle = style || (format?.cover?.front || format?.divider_style ? 'format' : BOOK_THEMES[0])
+  const theme = chosenStyle === 'format' ? null : chosenStyle
+
+  // Read the chosen albums once, for the cover photo and for looks in the colors of the photos.
+  const albumKey = selectedAlbums.join()
+  useEffect(() => {
+    if (step !== 'style' || !albumKey || picked?.key === albumKey) return
+    const controller = new AbortController()
+    axios.post('/api/photo-pick', { album_ids: albumKey.split(',') }, { signal: controller.signal })
+      .then(r => setPicked({ key: albumKey, photo: r.data.photos[0], palette: r.data.palette })).catch(() => {})
+    return () => controller.abort()
+  }, [step, albumKey])
 
   const toggleAlbum = (id) => {
     setAiSelected(null)
@@ -445,6 +461,7 @@ export default function AlbumsPage() {
     if (!selectedProfile) { alert(a.noProfileAlert); return }
     const controller = new AbortController()
     abortRef.current = controller
+    const design = { photo: picked?.key === albumKey ? picked.photo : null, title: title.trim() || (selectedAlbums.length > 1 ? bookTitle : '') }
     setCancelConfirm(false)
     setGenerating(true)
     try {
@@ -503,7 +520,7 @@ export default function AlbumsPage() {
 
         // Shift page_num by +1 for the divider inserted at index 0
         const correctedLogs = (layoutData.page_logs || []).map(pl => ({...pl, page_num: pl.page_num + 1}))
-        startDraft(applyBookStyle({ ...layoutData, page_logs: correctedLogs, pages, gen_config: genConfig }, theme), shiftedTransforms)
+        startDraft(designBook({ ...layoutData, page_logs: correctedLogs, pages, gen_config: genConfig }, theme, design), shiftedTransforms)
       } else {
         // ── Multi-album: concatenate with divider pages ────────────────────────
         const results = await Promise.all(
@@ -569,7 +586,7 @@ export default function AlbumsPage() {
           _album_ids:   results.map(r => r.data.album?.id).filter(Boolean),
           _album_names: results.map(r => r.data.album?.albumName || ''),
         }
-        startDraft(applyBookStyle(mergedLayout, theme), allTransforms)
+        startDraft(designBook(mergedLayout, theme, design), allTransforms)
       }
       navigate('/preview')
     } catch (e) {
@@ -590,6 +607,15 @@ export default function AlbumsPage() {
 
   const chosen = selectedAlbums.map(id => albums.find(al => al.id === id)).filter(Boolean)
   const photoTotal = chosen.reduce((sum, al) => sum + (al.assetCount || 0), 0)
+  const bookTitle = chosen.map(x => x.albumName).join(' & ').slice(0, 60)
+  const coverPhoto = (picked?.key === albumKey && picked.photo) || (chosen[0]?.albumThumbnailAssetId ? { id: chosen[0].albumThumbnailAssetId } : null)
+  const palette = picked?.key === albumKey ? picked.palette : []
+  const photoThemes = useMemo(() => looksFromPalette(palette, t.studio.photoLooks).map(bookTheme), [picked, albumKey, t])
+  const [formatW, formatH] = getPageDims(format || {})
+  const sampleScale = Math.min(126 / formatW, 164 / formatH), sampleW = Math.round(formatW * sampleScale), sampleH = Math.round(formatH * sampleScale)
+  const count = chosen.reduce((sum, x) => sum + (x.assetCount || 0), 0)
+  const year = [...new Set(chosen.map(x => x.endDate?.slice(0, 4)).filter(Boolean))].sort().join(' – ')
+
   const goTo = next => { setStep(next); document.querySelector('.main-content')?.scrollTo(0, 0) }
   const setLimit = n => setGenConfig(prev => {
     const next = { ...prev, curation_target: n }
@@ -688,23 +714,26 @@ export default function AlbumsPage() {
         <section className="choice-section">
           <h2>{c.style}</h2>
           <p>{c.styleSub}</p>
-          <div className="style-grid">
-            {[...STUDIO_THEMES, null].map(theme => {
-              const id = theme?.name || 'format'
-              const look = theme || { paper: '#f0ece4', ink: '#25282c', font: 'sans', align: 'left' }
-              return (
-                <button key={id} type="button" className="choice" aria-pressed={styleId === id} disabled={generating} onClick={() => setStyle(id)}>
-                  <span className="style-sample" style={{ background: look.paper, color: look.ink, textAlign: look.align,
-                    fontStyle: look.italic ? 'italic' : 'normal', fontFamily: look.font === 'serif' ? 'Georgia, serif' : 'Arial, sans-serif' }}>
-                    <span className="art-photo">{chosen[0]?.albumThumbnailAssetId &&
-                      <img src={`/api/thumb/${chosen[0].albumThumbnailAssetId}`} alt=""/>}</span>
-                    <span>{c.sample}</span>
-                  </span>
-                  <strong>{theme ? theme.name : c.formatStyle}</strong>
-                </button>
-              )
-            })}
-          </div>
+          <label className="book-title"><span>{c.bookTitle}</span>
+            <input className="form-input" maxLength={80} value={title} placeholder={bookTitle} disabled={generating} onChange={e => setTitle(e.target.value)}/></label>
+          <LookPrompt kind="book" palette={palette} disabled={generating} onLook={look => { const next = bookTheme(look); setMade(list => [next, ...list].slice(0, 6)); setStyle(next) }}/>
+          {[[t.studio.yourLooks, made], [t.studio.fromPhotos, photoThemes], [t.studio.allLooks, format?.cover?.front || format?.divider_style ? [...BOOK_THEMES, null] : BOOK_THEMES]].map(([heading, themes]) => themes.length > 0 && (
+            <div key={heading}>
+              <h3>{heading}</h3>
+              <div className="style-grid">
+                {themes.map((look, i) => {
+                  const on = look ? theme && look.name === theme.name && look.paper === theme.paper : !theme
+                  return (
+                    <button key={(look?.name || 'format') + i} type="button" className="choice" aria-pressed={on} disabled={generating} onClick={() => setStyle(look || 'format')}>
+                      <span className="cover-sample"><DividerCanvas readOnly canvasW={sampleW} canvasH={sampleH} style={look ? bookCover(look, coverPhoto).front : format.cover?.front || format.divider_style}
+                        albumInfo={{ albumName: title.trim() || bookTitle, dateRange: '' + year, assetCount: count, best_photo_id: coverPhoto?.id }}/></span>
+                      <strong>{look ? t.studio.lookNames[look.name] || look.name : c.formatStyle}</strong>
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          ))}
         </section>
 
         <section className="choice-section">

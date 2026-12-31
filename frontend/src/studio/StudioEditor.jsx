@@ -3,9 +3,10 @@ import axios from 'axios'
 import { useLang } from '../i18n.jsx'
 import Icon from '../components/Icon'
 import ImportDates from '../components/ImportDates'
+import LookPrompt from './LookPrompt'
 import StudioCanvas from './StudioCanvas'
 import PageThumb from './PageThumb'
-import { LOOKS, looksFromPalette, lookFromWords, normalizeLook } from './looks'
+import { LOOKS, looksFromPalette, normalizeLook } from './looks'
 import { FONTS, DISPLAY_FONTS, family, measure, loadFonts } from './fonts'
 import { MOTIFS, STICKERS } from './motifs'
 import { KIND_SIZES, buildScene, monthName, pageLook } from './scene'
@@ -63,7 +64,8 @@ export default function StudioEditor({ id, initial }) {
     } catch { setSaving('error') } finally { running.current = false }
   }, [id])
   useEffect(() => {
-    if (saved.current === draft) return
+    // Undoing back to the saved version leaves nothing to save.
+    if (saved.current === draft) { if (!running.current) setSaving('saved'); return }
     setSaving('saving')
     const timer = setTimeout(save, 800)
     return () => clearTimeout(timer)
@@ -159,35 +161,13 @@ export default function StudioEditor({ id, initial }) {
 }
 
 function LookTab({ s, draft, index, edit, setSelected }) {
-  const [words, setWords] = useState(''), [busy, setBusy] = useState(false), [note, setNote] = useState(''), [made, setMade] = useState([])
+  const [made, setMade] = useState([])
   const mine = useMemo(() => looksFromPalette(draft.palette, s.photoLooks), [draft.palette])
   const use = look => { edit(d => applyLook(d, look)); setSelected(null) }
-  const create = async e => {
-    e.preventDefault()
-    const text = words.trim()
-    if (!text) return
-    setBusy(true); setNote('')
-    let look = null, failed = false
-    try {
-      const { data } = await axios.get('/api/ai/status')
-      if (data.configured) look = normalizeLook((await axios.post('/api/ai/look', { prompt: text, kind: draft.kind, photo_colors: draft.palette || [] })).data)
-    } catch { failed = true }
-    look ||= lookFromWords(text)
-    setBusy(false)
-    if (!look) { setNote(failed ? s.aiFailed : s.noIdea); return }
-    if (failed) setNote(s.aiFallback)
-    setMade(list => [look, ...list].slice(0, 6)); use(look)
-  }
-  const sample = index
   const list = (title, looks) => looks.length > 0 && <><h3>{title}</h3><div className="look-grid">{looks.map((look, i) =>
-    <LookCard key={look.name + i} draft={draft} index={sample} look={look} name={s.lookNames[look.name] || look.name} on={JSON.stringify(normalizeLook(look)) === JSON.stringify(draft.look)} onUse={use}/>)}</div></>
+    <LookCard key={look.name + i} draft={draft} index={index} look={look} name={s.lookNames[look.name] || look.name} on={JSON.stringify(normalizeLook(look)) === JSON.stringify(draft.look)} onUse={use}/>)}</div></>
   return <>
-    <form className="ask" onSubmit={create}>
-      <label htmlFor="look-words">{s.describeLook}</label>
-      <textarea id="look-words" rows={2} maxLength={500} placeholder={s.describeHint} value={words} onChange={e => setWords(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) create(e) }}/>
-      <button className="btn btn-primary" disabled={busy || !words.trim()}>{busy ? <><span className="spinner"/>{s.creating}</> : s.createLook}</button>
-      {note && <p role="status">{note}</p>}
-    </form>
+    <LookPrompt kind={draft.kind} palette={draft.palette} onLook={look => { setMade(list => [look, ...list].slice(0, 6)); use(look) }}/>
     {list(s.yourLooks, made)}
     {list(s.fromPhotos, mine)}
     {list(s.allLooks, LOOKS)}

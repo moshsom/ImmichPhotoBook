@@ -2,6 +2,8 @@
 // Narrow vertical strip rendered beside copertina fronte (left) or quarta (right).
 // rotate(-90deg): row left → visual bottom, row right → visual top.
 // So: top-positioned items → rightZone (flex-end), bottom → leftZone (flex-start).
+import { family } from '../../studio/fonts'
+
 export default function SpineStrip({ spine, albumName, albumYear, widthPx, heightPx }) {
   const s   = spine || {}
   const bg  = s.bg || '#0a0a0e'
@@ -10,7 +12,7 @@ export default function SpineStrip({ spine, albumName, albumYear, widthPx, heigh
   const allItems = [
     s.title_enabled !== false && albumName
       ? { pos: s.title_pos||'center', text: albumName, color: s.title_color||'#f0ede6',
-          sz: cap(s.title_size_pct, 2.5), font:'var(--print-sans)', ls:'0.04em' }
+          sz: cap(s.title_size_pct, 2.5), font: s.font ? family(s.font) : 'var(--print-sans)', ls: s.font ? 0 : '0.04em' }
       : null,
     s.subtitle_enabled && albumName
       ? { pos: s.subtitle_pos||'center', text: '—', color: s.subtitle_color||'#b8b0a0',

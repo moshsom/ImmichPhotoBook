@@ -877,6 +877,7 @@ class ExportRequest(BaseModel):
     format: str = "pdf"           # "pdf" | "svg"
     date_range: str = ""          # as shown on the cover in the editor
     count_label: str = ""
+    album_name:  str = ""   # title chosen for the book, if it is not the album's own
     quality: str = "hires"        # "hires" | "preview"
     cover_override:   dict | None = None  # live cover config from frontend (overrides saved profile)
     profile_override: dict | None = None  # hot-editable fields from export modal (dpi, color, gsm…)
@@ -1072,13 +1073,14 @@ async def export_book(req: ExportRequest, _rl: None = Depends(rl_export)):
                 logger.warning(f"Divider map gen failed page {_pidx}: {_e}")
 
         album_info = {
-            "albumName":   album.get("albumName", ""),
+            "albumName":   req.album_name.strip()[:120] or album.get("albumName", ""),
             "description": album.get("description", ""),
             "assets":      album.get("assets", []),
             "dateRange":   req.date_range,
             "countLabel":  req.count_label,
         }
-        album_slug = (album.get("albumName") or "fotolibro").replace(" ", "_")
+        # A header may only hold plain characters; the browser names the file itself.
+        album_slug = re.sub(r"[^A-Za-z0-9._-]+", "_", album_info["albumName"]).strip("_") or "photobook"
 
         if req.format == "svg":
             _set_progress(75, "Composizione SVG…")

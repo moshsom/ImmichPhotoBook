@@ -1,3 +1,5 @@
+import { useEffect, useState } from 'react'
+
 // The same font files are used by the browser preview and by the PDF, so line breaks,
 // sizes and positions on screen are the ones that print.
 // scale evens out how large the fonts look; low marks old-style figures that hang below the line.
@@ -23,6 +25,13 @@ export function loadFonts() {
     document.fonts.add(await face.load())
   })).catch(error => { loading = null; throw error })
   return loading
+}
+
+/** True once the print fonts can be measured. */
+export function useFonts() {
+  const [ready, setReady] = useState(false)
+  useEffect(() => { let on = true; loadFonts().then(() => on && setReady(true)).catch(() => {}); return () => { on = false } }, [])
+  return ready
 }
 
 let context

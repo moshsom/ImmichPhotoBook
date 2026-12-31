@@ -3,7 +3,11 @@ import {createPortal} from 'react-dom'
 import axios from 'axios'
 import {useT} from '../i18n.jsx'
 import {getPageDims,slotRect,photoStyle} from '../utils/pageGeometry'
-import {STUDIO_THEMES,normalizeTheme,pagePaper,isDesignable,buildDesignContext,designRequest,proposeDesign} from '../utils/studioDesign'
+import {normalizeTheme,pagePaper,isDesignable,buildDesignContext,designRequest} from '../utils/studioDesign'
+import {BOOK_THEMES,bookTheme,proposeBook} from '../utils/bookLooks'
+import {lookFromWords} from '../studio/looks'
+import {family,useFonts} from '../studio/fonts'
+import {DividerCanvas} from './DividerEditor'
 import './StudioDesigner.css'
 
 function SamplePage({page,idx,profile,aspects,transforms}){
@@ -35,19 +39,22 @@ function SamplePage({page,idx,profile,aspects,transforms}){
 }
 
 export default function StudioDesigner({layout,currentPage,photoAspects,photoTransforms,onApply,onClose}){
-  const t=useT().studioDesigner
+  const all=useT(),t=all.studioDesigner
+  useFonts()
+  const lookName=name=>all.studio.lookNames[name]||name
   const [scope,setScope]=useState(isDesignable(layout.pages[currentPage])&&!layout.pages[currentPage]._studio_design_locked?'page':'book')
-  const [plan,setPlan]=useState(()=>({theme:normalizeTheme(layout.pages[currentPage]?._studio_theme)||STUDIO_THEMES[0],choices:[]}))
+  const [plan,setPlan]=useState(()=>({theme:normalizeTheme(layout.pages[currentPage]?._studio_theme)||BOOK_THEMES[0],choices:[]}))
   const [prompt,setPrompt]=useState('')
   const [revisions,setRevisions]=useState([])
   const [configured,setConfigured]=useState(null)
   const [busy,setBusy]=useState(false)
   const [error,setError]=useState('')
-  const [changeLayouts,setChangeLayouts]=useState(true)
+  const [changeLayouts,setChangeLayouts]=useState(false)
   const [restyleCaptions,setRestyleCaptions]=useState(true)
+  const [changeCover,setChangeCover]=useState(true)
   const [source,setSource]=useState(null)
   const context=useMemo(()=>buildDesignContext(layout,currentPage,scope,photoAspects),[layout,currentPage,scope,photoAspects])
-  const proposal=useMemo(()=>proposeDesign(layout,context,plan,{restyleCaptions,changeLayouts}),[layout,context,plan,restyleCaptions,changeLayouts])
+  const proposal=useMemo(()=>proposeBook(layout,context,plan,{restyleCaptions,changeLayouts,changeCover:changeCover&&scope==='book'}),[layout,context,plan,restyleCaptions,changeLayouts,changeCover,scope])
   const stale=source!==null&&source!==layout
   useEffect(()=>{
     axios.get('/api/ai/status').then(r=>setConfigured(r.data.configured)).catch(()=>setConfigured(false))
@@ -64,17 +71,25 @@ export default function StudioDesigner({layout,currentPage,photoAspects,photoTra
     const snapshot=layout
     try{
       const brief=prompt.trim()
+      if(!configured){
+        const look=lookFromWords(brief)
+        if(!look)throw new Error(all.studio.noIdea)
+        const next={theme:bookTheme(look),choices:[]};setPlan(next);setSource(snapshot)
+        setRevisions(prev=>[...prev,{brief,plan:next}].slice(-6));setPrompt('')
+        return
+      }
       const r=await axios.post('/api/ai/design',designRequest(context,brief,plan.theme,revisions.map(r=>r.brief)))
       const theme=normalizeTheme(r.data.theme)
       if(!theme)throw new Error(t.invalid)
-      const next={...r.data,theme};setPlan(next);setSource(snapshot)
+      const next={...r.data,theme};setPlan(next);setChangeLayouts(true);setSource(snapshot)
       setRevisions(prev=>[...prev,{brief,plan:next}].slice(-6));setPrompt('')
-    }catch(e){setError(typeof e.response?.data?.detail==='string'?e.response.data.detail:t.error)}
+    }catch(e){setError(typeof e.response?.data?.detail==='string'?e.response.data.detail:configured?t.error:e.message)}
     finally{setBusy(false)}
   }
   const theme=proposal?.theme||plan.theme
   const previewIndices=context.length<=3?context.map(x=>x.page_id):[
     context[0].page_id,context[Math.floor(context.length/2)].page_id,context.at(-1).page_id]
+  const [coverW,coverH]=getPageDims(layout.profile),coverScale=Math.min(260/coverW,240/coverH)
   const styles=['adaptive','grid','hero','gallery','rows','columns','full','keep']
   return createPortal(<div className="designer-overlay" onMouseDown={e=>{if(e.target===e.currentTarget&&!busy)onClose()}}>
     <section className="designer-modal" role="dialog" aria-modal="true" aria-labelledby="designer-title">
@@ -88,7 +103,7 @@ export default function StudioDesigner({layout,currentPage,photoAspects,photoTra
             <option value="page">{t.currentPage}</option><option value="spread">{t.spread}</option><option value="book">{t.wholeBook}</option>
           </select></label>
           <label>{t.brief}<textarea rows={3} maxLength={1000} disabled={busy} value={prompt} onChange={e=>setPrompt(e.target.value)} placeholder={revisions.length?t.refinePlaceholder:t.placeholder}/></label>
-          <button className="btn btn-primary" disabled={busy||!configured||!prompt.trim()||!context.length} onClick={generate}>{busy?t.generating:revisions.length?t.refine:t.generate}</button>
+          <button className="btn btn-primary" disabled={busy||configured===null||!prompt.trim()||!context.length} onClick={generate}>{busy?t.generating:revisions.length?t.refine:t.generate}</button>
           <span className="designer-hint">{configured===false?t.setup:t.privacy}</span>
           {error&&<p role="alert" className="designer-error">{error}</p>}
           {revisions.length>0&&<div style={{display:'flex',flexDirection:'column',gap:6,maxHeight:200,overflow:'auto'}}>
@@ -98,9 +113,9 @@ export default function StudioDesigner({layout,currentPage,photoAspects,photoTra
               <button className="btn btn-sm" disabled={busy||stale} onClick={()=>{setPlan(revision.plan);setRevisions(prev=>prev.slice(0,i+1))}}>{revision.plan.theme.name} · {t.restore}</button>
             </div>)}
           </div>}
-          <div className="designer-presets">{STUDIO_THEMES.map((p,i)=><button type="button" key={p.name} disabled={busy}
-            aria-pressed={plan.theme.name===p.name} onClick={()=>preset(p)} style={{background:p.paper,color:p.ink,fontFamily:p.font==='serif'?'Georgia':'Arial'}}>
-            <span style={{fontSize:17}}>Aa</span><span>{t.presets[i]}</span>
+          <div className="designer-presets">{BOOK_THEMES.map(p=><button type="button" key={p.name} disabled={busy}
+            aria-pressed={plan.theme.name===p.name} onClick={()=>preset(p)} style={{background:p.paper,color:p.ink,}}>
+            <span style={{fontSize:19,fontFamily:family(p.display)}}>Aa</span><span>{lookName(p.name)}</span>
           </button>)}</div>
           <div className="designer-swatches">
             <label>{t.paper}<input type="color" value={plan.theme.paper} disabled={busy} onChange={e=>updateTheme({paper:e.target.value})}/></label>
@@ -114,15 +129,18 @@ export default function StudioDesigner({layout,currentPage,photoAspects,photoTra
           </select></label>
           <label className="designer-check"><input type="checkbox" checked={changeLayouts} disabled={busy} onChange={e=>setChangeLayouts(e.target.checked)}/>{t.changeLayouts}</label>
           <label className="designer-check"><input type="checkbox" checked={restyleCaptions} disabled={busy} onChange={e=>setRestyleCaptions(e.target.checked)}/>{t.restyleCaptions}</label>
+          {scope==='book'&&<label className="designer-check"><input type="checkbox" checked={changeCover} disabled={busy} onChange={e=>setChangeCover(e.target.checked)}/>{t.changeCover}</label>}
         </aside>
         <main className="designer-preview">
-          <div className="designer-theme" style={{background:theme.paper,color:theme.ink,fontFamily:theme.font==='serif'?'Georgia,serif':theme.font==='mono'?'Courier,monospace':'Arial,sans-serif'}}>
-            <h3>{theme.name}</h3><span style={{fontStyle:theme.italic?'italic':'normal'}}>{t.sample}</span>
+          <div className="designer-theme" style={{background:theme.paper,color:theme.ink,fontFamily:theme.display?family(theme.display):theme.font==='serif'?'Georgia,serif':theme.font==='mono'?'Courier,monospace':'Arial,sans-serif'}}>
+            <h3 style={{fontFamily:'inherit',fontWeight:400,fontSize:26}}>{lookName(theme.name)}</h3><span style={{fontStyle:theme.italic?'italic':'normal'}}>{t.sample}</span>
           </div>
           <p className="designer-hint">{t.previewHint}</p>
           {!context.length&&<p>{t.noPages}</p>}
           {stale&&<p role="alert" className="designer-error">{t.stale}</p>}
           {context.length>80&&<p className="designer-hint">{t.largeBook}</p>}
+          {scope==='book'&&changeCover&&theme.display&&proposal?.layout.profile?.cover?.front&&<div style={{display:'grid',placeItems:'center',padding:'14px 0'}}><DividerCanvas readOnly style={proposal.layout.profile.cover.front} canvasW={Math.round(coverW*coverScale)} canvasH={Math.round(coverH*coverScale)}
+            albumInfo={{albumName:layout.album?.albumName,dateRange:layout.album?.dateRange,assetCount:layout.album?.assetCount}}/></div>}
           <div className="designer-comparisons">{previewIndices.map(idx=><div className="designer-comparison" key={idx}>
             <strong>{t.page} {idx+1}</strong>
             <div className="designer-pair">
