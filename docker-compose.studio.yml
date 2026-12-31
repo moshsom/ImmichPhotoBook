@@ -6,6 +6,9 @@ services:
     restart: unless-stopped
     expose:
       - "8000"
+    # Default loopback only; choose a private LAN address for household access.
+    ports:
+      - "${STUDIO_BIND_IP:-127.0.0.1}:${STUDIO_HOST_PORT:-7180}:8000"
     volumes:
       - studio_data:/data
     environment:
