@@ -23,7 +23,7 @@ import ProfilesPage from './pages/ProfilesPage'
 import AlbumsPage from './pages/AlbumsPage'
 import PreviewPage from './pages/PreviewPage'
 import DeepConfigPage from './pages/DeepConfigPage'
-import CalendarPage from './pages/CalendarPage'
+import StudioPage from './pages/StudioPage'
 import Icon from './components/Icon'
 import { hasDraft } from './utils/bookSession'
 
@@ -81,6 +81,8 @@ function Shell() {
         <nav id="site-nav" className={`site-nav${menuOpen ? ' open' : ''}`} aria-label={t.shell.mainNav}>
           <NavLink to="/albums">{t.shell.books}</NavLink>
           <NavLink to="/calendar">{t.shell.calendars}</NavLink>
+          <NavLink to="/cards">{t.shell.cards}</NavLink>
+          <NavLink to="/prints">{t.shell.prints}</NavLink>
           <span className="nav-gap"/>
           {hasDraft() && <NavLink to="/preview">{t.shell.editor}</NavLink>}
           <NavLink to="/profiles">{t.shell.formats}</NavLink>
@@ -103,7 +105,9 @@ function Shell() {
           <Route path="/profiles/:pid" element={<ProfilesPage />} />
           <Route path="/albums"   element={<AlbumsPage />} />
           <Route path="/preview"  element={<PreviewPage devTools={devTools} />} />
-          <Route path="/calendar" element={<CalendarPage />} />
+          <Route path="/calendar" element={<StudioPage key="calendar" kind="calendar" />} />
+          <Route path="/cards" element={<StudioPage key="card" kind="card" />} />
+          <Route path="/prints" element={<StudioPage key="print" kind="print" />} />
           <Route path="/deep-config" element={<DeepConfigPage />} />
         </Routes>
         </SourceContext.Provider>

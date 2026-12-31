@@ -51,6 +51,12 @@ export default function HomePage({ status }) {
     setProjects(list => list.filter(x => x.id !== p.id))
   }
 
+  const deleteStudio = async c => {
+    if (!window.confirm(t.preview.projectDeleteConfirm(c.name))) return
+    await axios.delete(`/api/calendars/${c.id}`)
+    setCalendars(list => list.filter(x => x.id !== c.id))
+  }
+
   const connection = status.connected === null ? t.connection.checking
     : !status.connected ? t.connection.disconnected
     : status.sourceType === 'local' ? t.connection.connectedLocal : t.connection.connected
@@ -86,30 +92,24 @@ export default function HomePage({ status }) {
                 meta={[p.album_name, t.preview.pages(p.page_count)].filter(Boolean).join(' · ')}
                 onOpen={() => openBook(p.id)} onDelete={() => deleteBook(p)} deleteLabel={th.deleteProjectTitle}/>
             ))}
-            {calendars.slice(0, 4).map(c => (
-              <Project key={c.id} title={c.name} photo={c.cover_asset_id} meta={th.calendarMeta(c.year)}
-                onOpen={() => navigate(`/calendar?project=${encodeURIComponent(c.id)}`)}/>
+            {(showAll ? calendars : calendars.slice(0, 8)).map(c => (
+              <Project key={c.id} title={c.name} photo={c.cover_asset_id} meta={th.kindMeta[c.kind](c.year)}
+                onOpen={() => navigate(`${{ calendar: '/calendar', card: '/cards', print: '/prints' }[c.kind]}?project=${encodeURIComponent(c.id)}`)}
+                onDelete={() => deleteStudio(c)} deleteLabel={th.deleteProjectTitle}/>
             ))}
           </div>
-          {projects.length > shown.length && <button className="btn mb-4" onClick={() => setShowAll(true)}>{th.showAll}</button>}
+          {!showAll && (projects.length > 8 || calendars.length > 8) && <button className="btn mb-4" onClick={() => setShowAll(true)}>{th.showAll}</button>}
         </section>
       )}
 
       <section>
         <h2 className="section-title">{th.products}</h2>
         <div className="product-grid">
-          {[['book', '/albums'], ['calendar', '/calendar']].map(([kind, to]) => (
+          {[['book', '/albums'], ['calendar', '/calendar'], ['card', '/cards'], ['print', '/prints']].map(([kind, to]) => (
             <Link key={kind} className="product" to={to}>
               <span className="product-stage"><ProductArt kind={kind} photos={photos}/></span>
               <h3>{th[kind]}</h3><p>{th[`${kind}Text`]}</p>
             </Link>
-          ))}
-          {['card', 'print'].map(kind => (
-            <div key={kind} className="product soon">
-              <span className="product-stage"><ProductArt kind={kind} photos={photos}/></span>
-              <h3>{th[kind]}</h3><p>{th[`${kind}Text`]}</p>
-              <span className="badge">{th.soon}</span>
-            </div>
           ))}
         </div>
       </section>

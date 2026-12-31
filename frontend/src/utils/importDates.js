@@ -1,6 +1,6 @@
 // Reads birthdays and dates from iCalendar (.ics) and contact (.vcf) files.
 // Everything happens in the browser: the file itself is never uploaded.
-import { eventKey } from './calendarStudio.js'
+import { eventKey } from './dates.js'
 
 export const LABEL_MAX = 40
 const MAX_BYTES = 25 * 1024 * 1024

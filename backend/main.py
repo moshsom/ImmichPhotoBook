@@ -1,4 +1,4 @@
-import io, json, os, uuid, asyncio, logging, time, secrets, zipfile
+import io, json, os, re, uuid, asyncio, logging, time, secrets, zipfile
 from collections import defaultdict
 from pathlib import Path
 from typing import Any
@@ -7,12 +7,15 @@ from fastapi.responses import JSONResponse
 from fastapi.responses import Response, FileResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
-from calendar_studio import CalendarDraft, CalendarPDF
+from pydantic import BaseModel, Field
+from studio_project import StudioProject
+from scene_pdf import FONT_DIR, SceneExport, ScenePDF
+from photo_pick import rank, shortlist
 from ai_planner import PhotoPlanRequest, provider_settings, plan_photos
 from ai_vision import VisualPlanRequest, vision_settings
 from vision_jobs import VisionJobs
-from ai_designer import DesignRequest, plan_design
+from ai_designer import DesignRequest, LookRequest, plan_design, plan_look
+from album_generator import _get_all_faces
 
 import config_loader
 import source_router as ic
@@ -1401,15 +1404,15 @@ async def list_calendars():
     result = []
     for path in sorted(CALENDARS_DIR.glob("*.json"), key=lambda p: -p.stat().st_mtime):
         try:
-            draft = CalendarDraft.model_validate_json(path.read_text())
-            result.append({"id": path.stem, "name": draft.name, "year": draft.year,
-                           "cover_asset_id": next((p for p in draft.photos if p), None)})
+            draft = StudioProject.model_validate_json(path.read_text())
+            result.append({"id": path.stem, "kind": draft.kind, "name": draft.name, "year": draft.year,
+                           "cover_asset_id": draft.cover_photo()})
         except (ValueError, OSError):
             continue
     return result
 
 @app.post("/api/calendars")
-async def create_calendar(draft: CalendarDraft):
+async def create_calendar(draft: StudioProject):
     pid = uuid.uuid4()
     (CALENDARS_DIR / f"{pid}.json").write_text(draft.model_dump_json())
     return {"id": str(pid)}
@@ -1418,36 +1421,88 @@ async def create_calendar(draft: CalendarDraft):
 async def load_calendar(pid: uuid.UUID):
     path = CALENDARS_DIR / f"{pid}.json"
     if not path.is_file():
-        raise HTTPException(404, "Calendar not found")
-    return CalendarDraft.model_validate_json(path.read_text())
+        raise HTTPException(404, "Project not found")
+    return StudioProject.model_validate_json(path.read_text())
 
 @app.put("/api/calendars/{pid}")
-async def update_calendar(pid: uuid.UUID, draft: CalendarDraft):
+async def update_calendar(pid: uuid.UUID, draft: StudioProject):
     path = CALENDARS_DIR / f"{pid}.json"
     if not path.is_file():
-        raise HTTPException(404, "Calendar not found")
+        raise HTTPException(404, "Project not found")
     temp = CALENDARS_DIR / f"{pid}.{uuid.uuid4()}.tmp"
     temp.write_text(draft.model_dump_json())
     temp.replace(path)
     return {"id": str(pid)}
 
-@app.post("/api/calendar-export")
-async def export_calendar(draft: CalendarDraft, _rl: None = Depends(rl_export)):
-    pdf = CalendarPDF(draft)
-    for month, aid in enumerate(draft.photos, start=1):
+@app.delete("/api/calendars/{pid}")
+async def delete_calendar(pid: uuid.UUID):
+    path = CALENDARS_DIR / f"{pid}.json"
+    if not path.is_file():
+        raise HTTPException(404, "Project not found")
+    path.unlink()
+    return {"ok": True}
+
+@app.get("/api/print-fonts/{name}.ttf")
+async def print_font(name: str):
+    path = FONT_DIR / f"{name}.ttf"
+    if not re.fullmatch(r"[a-z]+", name) or not path.is_file():
+        raise HTTPException(404, "Font not found")
+    return FileResponse(str(path), media_type="font/ttf", headers={"Cache-Control": "private, max-age=604800"})
+
+class PhotoPickRequest(BaseModel):
+    album_ids: list[str] = Field(min_length=1, max_length=30)
+
+@app.post("/api/photo-pick")
+async def pick_photos(req: PhotoPickRequest, _rl: None = Depends(rl_generate)):
+    """Best photos of the chosen albums, with their subject position and main colors."""
+    try:
+        albums = await asyncio.gather(*[ic.get_album_detail(a) for a in dict.fromkeys(req.album_ids)])
+    except Exception as e:
+        logger.exception("Photo pick could not read the albums")
+        raise HTTPException(502, "Could not read the albums") from e
+    assets = shortlist([a for album in albums for a in album.get("assets", [])])
+    if not assets:
+        raise HTTPException(422, "No photos in these albums")
+    assets = await ic.enrich_assets(assets, fields=["people", "faces"])
+    thumbs = await ic.fetch_assets_bulk([a["id"] for a in assets], hires=False, max_concurrent=8)
+    result = await asyncio.to_thread(rank, assets, thumbs, _get_all_faces)
+    if not result["photos"]:
+        raise HTTPException(502, "Could not load the photos")
+    return result
+
+@app.post("/api/ai/look")
+async def ai_look(req: LookRequest, _rl: None = Depends(rl_generate)):
+    if not provider_settings():
+        raise HTTPException(503, "Configure STUDIO_OLLAMA_MODEL and STUDIO_OLLAMA_URL first")
+    try:
+        return await plan_look(req)
+    except ValueError:
+        raise HTTPException(422, "Model returned an invalid look. Try other words.")
+    except Exception:
+        logger.exception("Local AI look failed")
+        raise HTTPException(502, "AI designer unavailable. Check the configured Ollama model.")
+
+@app.post("/api/scene-export")
+async def export_scenes(req: SceneExport, _rl: None = Depends(rl_export)):
+    """Print PDF of designed pages. Photos are read as originals, a page at a time."""
+    pdf = ScenePDF(req.title)
+    gate = asyncio.Semaphore(4)
+
+    async def original(aid):
+        async with gate:
+            return aid, (await ic.get_asset_print_original(aid))[0]
+
+    for number, page in enumerate(req.pages, start=1):
         try:
-            raw = None
-            if aid:
-                raw, _ = await ic.get_asset_print_original(aid)
-            await asyncio.to_thread(pdf.add_month, raw)
-        except Exception:
-            logger.exception("Calendar photo/render failure for month %s", month)
-            raise HTTPException(422, f"Unable to render month {month}. Check its original photo.")
+            ids = {n.id for n in page.nodes if n.t == "photo" and n.id}
+            photos = dict(await asyncio.gather(*[original(aid) for aid in ids]))
+            await asyncio.to_thread(pdf.add_page, page, photos)
+        except Exception as e:
+            logger.exception("Print page %s failed", number)
+            raise HTTPException(422, {"page": number}) from e
     data = await asyncio.to_thread(pdf.finish)
     return Response(data, media_type="application/pdf", headers={
-        "Content-Disposition": f'attachment; filename="calendar-{draft.year}.pdf"',
-        "X-Calendar-Warnings": ",".join(pdf.warnings),
-    })
+        "X-Low-Dpi": ",".join(f"{page}:{dpi}" for page, dpi in pdf.low_dpi.items())})
 
 # ─── SERVE FRONTEND ──────────────────────────────────────────────────────────
 

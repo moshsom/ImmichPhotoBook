@@ -57,8 +57,9 @@ jobs:
           curl -fsS http://127.0.0.1:7180/ > /tmp/index.html
           grep -q '<div id="root"' /tmp/index.html
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:7180/api/calendars)" = 401
-          python -c 'import json; print(json.dumps({"name":"CI calendar","year":2027,"photos":[None]*12}))' > /tmp/calendar.json
-          curl -fsS -H 'Authorization: Bearer local-ci-only' -H 'Content-Type: application/json' --data @/tmp/calendar.json http://127.0.0.1:7180/api/calendar-export -o /tmp/calendar.pdf
+          curl -fsS -o /tmp/font.ttf -H 'Authorization: Bearer local-ci-only' http://127.0.0.1:7180/api/print-fonts/gloock.ttf
+          python -c 'import json; print(json.dumps({"title":"CI","pages":[{"w":612,"h":792,"nodes":[{"t":"rect","x":0,"y":0,"w":612,"h":792,"fill":"#ffffff"},{"t":"text","x":50,"y":90,"size":40,"font":"gloock","fill":"#1b1d1f","text":"January"}]}]*13}))' > /tmp/calendar.json
+          curl -fsS -H 'Authorization: Bearer local-ci-only' -H 'Content-Type: application/json' --data @/tmp/calendar.json http://127.0.0.1:7180/api/scene-export -o /tmp/calendar.pdf
           head -c 5 /tmp/calendar.pdf | grep -q '%PDF-'
       - if: always()
         run: docker logs studio-ci || true

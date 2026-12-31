@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import './ImportDates.css'
 import { useT } from '../i18n.jsx'
 import en from '../locales/en.js'
 import it from '../locales/it.js'
@@ -65,7 +66,7 @@ export default function ImportDates({ year, language, events, onApply }) {
           <header><h2>{t.title}</h2><p>{t.privacy}</p></header>
           <div className="import-body">
             {!found.length && <dl>{t.sources.map(([name, how]) => <div key={name}><dt>{name}</dt><dd>{how}</dd></div>)}</dl>}
-            {error && <p role="alert" className="calendar-error">{error}</p>}
+            {error && <p role="alert" className="form-error">{error}</p>}
             {group(true, t.yearly)}
             {group(false, t.other(year))}
           </div>
