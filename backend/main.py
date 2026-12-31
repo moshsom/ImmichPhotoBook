@@ -12,6 +12,7 @@ from calendar_studio import CalendarDraft, CalendarPDF
 from ai_planner import PhotoPlanRequest, provider_settings, plan_photos
 from ai_vision import VisualPlanRequest, vision_settings
 from vision_jobs import VisionJobs
+from ai_designer import DesignRequest, plan_design
 
 import config_loader
 import source_router as ic
@@ -1263,6 +1264,18 @@ async def ai_photo_plan(req: PhotoPlanRequest, _rl: None = Depends(rl_generate))
     except Exception:
         logger.exception("Local AI photo planning failed")
         raise HTTPException(502, "Local AI planner unavailable. Check the configured Ollama model.")
+
+@app.post("/api/ai/design")
+async def ai_design(req: DesignRequest, _rl: None = Depends(rl_generate)):
+    if not provider_settings():
+        raise HTTPException(503, "Configure STUDIO_OLLAMA_MODEL and STUDIO_OLLAMA_URL first")
+    try:
+        return await plan_design(req)
+    except ValueError:
+        raise HTTPException(422, "Model returned an invalid design. Try another prompt.")
+    except Exception:
+        logger.exception("Local AI design failed")
+        raise HTTPException(502, "AI designer unavailable. Check the configured Ollama model.")
 
 _vision_jobs = VisionJobs()
 

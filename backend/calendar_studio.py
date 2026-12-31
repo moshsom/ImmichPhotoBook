@@ -11,6 +11,7 @@ from reportlab.pdfgen import canvas
 from reportlab.lib.colors import HexColor
 from reportlab.lib.utils import ImageReader
 from reportlab.pdfbase.pdfmetrics import stringWidth
+from ai_designer import DesignTheme
 
 try:
     from pillow_heif import register_heif_opener
@@ -33,6 +34,7 @@ class CalendarDraft(BaseModel):
     week_start: Literal["sunday", "monday"] = "sunday"
     size: Literal["letter", "a4", "square"] = "letter"
     theme: Literal["linen", "modern", "warm"] = "linen"
+    custom_theme: DesignTheme | None = None
     layout: Literal["top", "left"] = "top"
     language: Literal["en", "it"] = "en"
     photos: list[AssetID | None] = Field(min_length=12, max_length=12)
@@ -102,7 +104,8 @@ class CalendarPDF:
         if self.month > 12:
             raise ValueError("Only 12 months are allowed")
         m = self.month
-        bg, ink, accent = map(HexColor, THEMES[d.theme])
+        palette = (d.custom_theme.paper,d.custom_theme.ink,d.custom_theme.ink) if d.custom_theme else THEMES[d.theme]
+        bg, ink, accent = map(HexColor, palette)
         c.setFillColor(bg)
         c.rect(0,0,w,h,fill=1,stroke=0)
         x,y,pw,ph = photo_bounds(w,h,d.layout)
@@ -117,8 +120,22 @@ class CalendarPDF:
         top = h*0.48-margin/2 if d.layout == "top" else h-margin
         c.setFillColor(ink)
         heading = MONTHS[d.language][m-1] + " " + str(d.year)
-        c.setFont("Helvetica-Bold", min(25,gw/15))
-        c.drawString(gx,top-22,heading)
+        title_font = "Helvetica-Bold"
+        title_align = "left"
+        if d.custom_theme:
+            base = {"serif":"Times","sans":"Helvetica","mono":"Courier"}[d.custom_theme.font]
+            title_font = ("Times-BoldItalic" if base=="Times" else f"{base}-BoldOblique") if d.custom_theme.italic else f"{base}-Bold"
+            title_align = d.custom_theme.align
+        title_size = min(25,gw/15)
+        while stringWidth(heading,title_font,title_size)>gw and title_size>7:
+            title_size-=0.5
+        c.setFont(title_font,title_size)
+        if title_align=="center":
+            c.drawCentredString(gx+gw/2,top-22,heading)
+        elif title_align=="right":
+            c.drawRightString(gx+gw,top-22,heading)
+        else:
+            c.drawString(gx,top-22,heading)
         grid_top = top-38
         cellw, cellh = gw/7, (grid_top-margin-18)/6
         labels = WEEKDAYS[d.language]

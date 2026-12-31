@@ -47,3 +47,14 @@ class CalendarTest(unittest.TestCase):
         pdf=CalendarPDF(draft())
         pdf.add_month()
         with self.assertRaises(ValueError):pdf.finish()
+
+    def test_custom_theme_render_and_roundtrip(self):
+        theme={"name":"Coastal","paper":"#e8f0ef","ink":"#263f43","font":"serif",
+               "align":"center","italic":True,"preferred_layout":"gallery"}
+        d=draft(custom_theme=theme)
+        reopened=CalendarDraft.model_validate_json(d.model_dump_json())
+        self.assertEqual(reopened.custom_theme.name,"Coastal")
+        self.assertEqual(reopened.custom_theme.paper,"#e8f0ef")
+        pdf=CalendarPDF(reopened)
+        for _ in range(12):pdf.add_month()
+        self.assertTrue(pdf.finish().startswith(b"%PDF"))

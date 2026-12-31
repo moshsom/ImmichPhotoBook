@@ -8,6 +8,7 @@ import PhotoSlot from './PhotoSlot'
 import MapSlot from './MapSlot'
 import LayoutPickerDropdown from './LayoutPickerDropdown'
 import EditorialLayoutPicker from './EditorialLayoutPicker'
+import { pagePaper } from '../../utils/studioDesign'
 import { DividerCanvas, DividerEditorModal, migrateDividerStyle } from '../../components/DividerEditor'
 import { DEFAULT_COVER_CONFIG } from '../../components/CoverConfig'
 
@@ -333,7 +334,7 @@ export default function EditablePage({ page, pageIdx, profile, allPageTypes,
       {/* Page canvas */}
       {(
       <div style={{width:W,height:H,
-        background: '#f0ece4',
+        background: pagePaper(page),
         position:'relative',
         boxShadow:'0 16px 64px rgba(0,0,0,0.55)',borderRadius:2,overflow:'hidden',
         outline: isActive ? '3px solid #4ac585' : 'none', outlineOffset:'3px',

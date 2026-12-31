@@ -27,6 +27,7 @@ import xml.etree.ElementTree as ET
 from typing import Optional
 from PIL import Image as PILImage, ExifTags
 from config_loader import cfg
+from ai_designer import paper_color
 
 logger = logging.getLogger(__name__)
 
@@ -177,6 +178,15 @@ def _build_page_svg(
     clip_rect.set("y", f"{bleed_px:.2f}")
     clip_rect.set("width",  f"{_mm(pw_mm):.2f}")
     clip_rect.set("height", f"{_mm(ph_mm):.2f}")
+
+    color = paper_color(page) if not is_title_page else None
+    if color:
+        background = ET.SubElement(root, f"{{{SVG_NS}}}g")
+        background.set("id", "background")
+        rect = ET.SubElement(background, f"{{{SVG_NS}}}rect")
+        rect.set("x", "0"); rect.set("y", "0")
+        rect.set("width", f"{total_w_px:.2f}"); rect.set("height", f"{total_h_px:.2f}")
+        rect.set("fill", color)
 
     # ── Photos layer ──────────────────────────────────────────────────────────
     photo_layer = ET.SubElement(root, f"{{{SVG_NS}}}g")
@@ -518,3 +528,4 @@ Layer SVG (visibili nel pannello Layers):
             zf.writestr(f"{album_name}_{i:02d}.svg", svg)
 
     return buf.getvalue()
+

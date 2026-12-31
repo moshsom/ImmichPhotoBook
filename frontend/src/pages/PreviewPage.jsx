@@ -7,6 +7,8 @@ import CoverEditorModal from '../components/CoverEditorModal'
 import LogViewer from '../components/LogViewer'
 import { DividerCanvas, DividerEditorModal, migrateDividerStyle } from '../components/DividerEditor'
 import ExportModal from '../components/ExportModal'
+import StudioDesigner from '../components/StudioDesigner'
+import { isDesignable } from '../utils/studioDesign'
 import ProjectModal from '../components/ProjectModal'
 import RecalcMenu from '../components/RecalcMenu'
 import { getPageDims, marginsForPage, slotRect, isMismatch, photoStyle } from '../utils/pageGeometry'
@@ -66,6 +68,7 @@ export default function PreviewPage({ devTools = false }) {
   const [leftSidebarOpen,setLeftSidebarOpen]=useState(true)
   const [coverEditOpen,setCoverEditOpen]=useState(false)  // false | tab-index 0-4
   const [exportModalOpen,setExportModalOpen]=useState(false)
+  const [designerOpen,setDesignerOpen]=useState(false)
   const [exportSettings,setExportSettings]=useState(null)
   const [highlightedAsset,setHighlightedAsset]=useState(null)  // asset_id highlighted in right panel
   const highlightRef=useRef(null)  // ref to highlighted element in AlbumPanel
@@ -294,7 +297,7 @@ export default function PreviewPage({ devTools = false }) {
     return()=>window.removeEventListener('keydown',onKey)
   },[layout,spreadView])
 
-  const historyBusy = exporting || recalculating || !!projectModal || coverEditOpen !== false || !!photoPicker || !!mapPickerSlot || !!exportModalOpen || !!logViewerOpen
+  const historyBusy = designerOpen || exporting || recalculating || !!projectModal || coverEditOpen !== false || !!photoPicker || !!mapPickerSlot || !!exportModalOpen || !!logViewerOpen
   const runUndo = useCallback(()=>{
     if (!historyBusy && canUndo) { undo(); setHasChanges(true) }
   },[historyBusy,canUndo,undo])
@@ -954,6 +957,10 @@ export default function PreviewPage({ devTools = false }) {
 
       {/* ── Main canvas ── */}
       <div ref={previewMainRef} className="preview-main" style={{flex:1,display:'flex',flexDirection:'column',overflow:'hidden',minWidth:0,alignItems:'stretch',padding:0,gap:0}}>
+        {designerOpen&&<StudioDesigner layout={layout} currentPage={currentPage} photoAspects={photoAspects} photoTransforms={photoTransforms}
+          onClose={()=>setDesignerOpen(false)} onApply={(base,updated)=>{
+            setLayout(prev=>prev===base?updated:prev);setHasChanges(true);setDesignerOpen(false)
+          }}/>}
         {/* Profile mismatch banner */}
         {profileMismatch && (
           <div style={{
@@ -1017,6 +1024,12 @@ export default function PreviewPage({ devTools = false }) {
               <button className="btn btn-sm" title={tp.redoHint} aria-label={tp.redoHint}
                 disabled={!canRedo || historyBusy} onClick={runRedo}>↷ {tp.redo}</button>
             </div>
+            <button className="btn btn-sm btn-primary" disabled={historyBusy} onClick={()=>setDesignerOpen(true)}>{t.studioDesigner.title}</button>
+            {isDesignable(pages[currentPage])&&<button className="btn btn-sm" aria-pressed={!!pages[currentPage]._studio_design_locked}
+              disabled={historyBusy} title={t.studioDesigner.lockHint}
+              onClick={()=>updatePage(currentPage,{...pages[currentPage],_studio_design_locked:!pages[currentPage]._studio_design_locked})}>
+              {pages[currentPage]._studio_design_locked?t.studioDesigner.unlock:t.studioDesigner.lock}
+            </button>}
             <span className="text-sm font-mono text-muted" style={{minWidth:90,textAlign:'center'}}>
               {currentPage===-1?tp.coverFronte:currentPage===pages.length?tp.coverQuarta:tp.pageOf(currentPage+1, pages.length)}
             </span>

@@ -26,6 +26,7 @@ from reportlab.pdfgen import canvas
 from reportlab.lib.utils import ImageReader
 from reportlab.pdfbase import pdfmetrics
 from config_loader import cfg
+from ai_designer import paper_color
 
 logger = logging.getLogger(__name__)
 
@@ -760,6 +761,12 @@ def _draw_photo_page_fast(c: canvas.Canvas, page: dict,
     pan_offsets: {"pageIdx_slotIdx": {x, y, zoom}} from frontend editor.
     page_idx: 0-based index into the pages list (matches frontend panKey).
     """
+    paper = paper_color(page)
+    if paper:
+        c.saveState()
+        c.setFillColorRGB(*_hex_to_rgb(paper))
+        c.rect(0, 0, pw, ph, fill=1, stroke=0)
+        c.restoreState()
     if bleed > 0 and crop_marks:
         _draw_bleed_marks(c, pw, ph, bleed)
     items = page.get("items", [])
@@ -1292,3 +1299,4 @@ def generate_pdf(
             os.unlink(tmp_path)
         except Exception:
             pass
+

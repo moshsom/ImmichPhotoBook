@@ -4,6 +4,8 @@ import {useLang} from '../i18n.jsx'
 import {CALENDAR_SIZES,CALENDAR_THEMES,newCalendar,monthGrid,eventKey,fillCalendar} from '../utils/calendarStudio'
 import './CalendarPage.css'
 import AIPhotoPicker from '../components/AIPhotoPicker'
+import CalendarThemeDesigner from '../components/CalendarThemeDesigner'
+import { normalizeTheme } from '../utils/studioDesign'
 
 const thumb=id=>'/api/thumb/'+encodeURIComponent(id)
 export default function CalendarPage(){
@@ -51,7 +53,8 @@ export default function CalendarPage(){
   const months=useMemo(()=>Array.from({length:12},(_,i)=>new Intl.DateTimeFormat(draft.language,{month:'long',timeZone:'UTC'}).format(new Date(Date.UTC(draft.year,i,1)))),[draft.language,draft.year])
   const weekdays=useMemo(()=>Array.from({length:7},(_,i)=>new Intl.DateTimeFormat(draft.language,{weekday:'short',timeZone:'UTC'}).format(new Date(Date.UTC(2023,0,1+i+(draft.week_start==='monday'?1:0))))),[draft.language,draft.week_start])
   const [w,h]=CALENDAR_SIZES[draft.size]
-  const [bg,ink,accent]=CALENDAR_THEMES[draft.theme]
+  const custom=normalizeTheme(draft.custom_theme)
+  const [bg,ink,accent]=custom?[custom.paper,custom.ink,custom.ink]:CALENDAR_THEMES[draft.theme]
   const days=monthGrid(draft.year,month,draft.week_start)
   const setPhoto=id=>edit({photos:draft.photos.map((p,i)=>i===month?id:p)})
   const setYear=year=>{
@@ -117,9 +120,10 @@ export default function CalendarPage(){
         <label>{c.layout}<select value={draft.layout} onChange={e=>edit({layout:e.target.value})}>
           <option value="top">{c.top}</option><option value="left">{c.left}</option>
         </select></label>
-        <label>{c.theme}<select value={draft.theme} onChange={e=>edit({theme:e.target.value})}>
-          <option value="linen">{c.linen}</option><option value="modern">{c.modern}</option><option value="warm">{c.warm}</option>
+        <label>{c.theme}<select value={custom?'custom':draft.theme} onChange={e=>edit({theme:e.target.value,custom_theme:null})}>
+          <option value="linen">{c.linen}</option>{custom&&<option value="custom" disabled>{custom.name}</option>}<option value="modern">{c.modern}</option><option value="warm">{c.warm}</option>
         </select></label>
+        <CalendarThemeDesigner key={projectId} onApply={custom_theme=>edit({custom_theme})}/>
         <label>{c.weekStart}<select value={draft.week_start} onChange={e=>edit({week_start:e.target.value})}><option value="sunday">{c.sunday}</option><option value="monday">{c.monday}</option></select></label>
         <label>{c.language}<select value={draft.language} onChange={e=>edit({language:e.target.value})}><option value="en">English</option><option value="it">Italiano</option></select></label>
         <hr/>
@@ -139,7 +143,7 @@ export default function CalendarPage(){
             {draft.photos[month]?<img src={thumb(draft.photos[month])+'?size=preview'} alt=""/>:<span>{c.choosePhoto}</span>}
           </div>
           <div className={'calendar-grid calendar-grid-'+draft.layout}>
-            <h2>{months[month]} {draft.year}</h2>
+            <h2 style={custom?{fontFamily:{serif:'Georgia,serif',sans:'Arial,sans-serif',mono:'Courier,monospace'}[custom.font],fontStyle:custom.italic?'italic':'normal',textAlign:custom.align}:undefined}>{months[month]} {draft.year}</h2>
             <div className="calendar-days">
               {weekdays.map((day,i)=><div className="calendar-weekday" key={'w'+i}>{day}</div>)}
               {days.map((day,i)=><button type="button" key={i} disabled={!day} className={'calendar-day '+(String(day)===eventDay?'selected':'')} onClick={()=>setEventDay(String(day))}>
