@@ -10,6 +10,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from calendar_studio import CalendarDraft, CalendarPDF
 from ai_planner import PhotoPlanRequest, provider_settings, plan_photos
+from ai_vision import VisualPlanRequest, vision_settings
+from vision_jobs import VisionJobs
 
 import config_loader
 import source_router as ic
@@ -1247,7 +1249,7 @@ async def delete_project(pid: str):
 
 @app.get("/api/ai/status")
 async def ai_status():
-    return {"configured": provider_settings() is not None}
+    return {"configured": provider_settings() is not None, "vision_configured": vision_settings() is not None}
 
 @app.post("/api/ai/photo-plan")
 async def ai_photo_plan(req: PhotoPlanRequest, _rl: None = Depends(rl_generate)):
@@ -1261,6 +1263,35 @@ async def ai_photo_plan(req: PhotoPlanRequest, _rl: None = Depends(rl_generate))
     except Exception:
         logger.exception("Local AI photo planning failed")
         raise HTTPException(502, "Local AI planner unavailable. Check the configured Ollama model.")
+
+_vision_jobs = VisionJobs()
+
+@app.post("/api/ai/visual-plan")
+async def start_visual_plan(req: VisualPlanRequest, _rl: None = Depends(rl_generate)):
+    if not vision_settings():
+        raise HTTPException(503, "Configure STUDIO_OLLAMA_VISION_MODEL and the local text model first")
+    async def load_assets(album_id):
+        album = await ic.get_album_detail(album_id)
+        return album.get("assets", [])
+    async def fetch_photo(asset_id):
+        return await ic.get_asset_thumbnail(asset_id, "preview")
+    try:
+        return {"job_id": _vision_jobs.start(req, load_assets, fetch_photo)}
+    except RuntimeError:
+        raise HTTPException(409, "Another visual planning job is running")
+
+@app.get("/api/ai/visual-plan/{job_id}")
+async def visual_plan_status(job_id: str):
+    job = _vision_jobs.get(job_id)
+    if job is None:
+        raise HTTPException(404, "Visual planning job expired or not found")
+    return job
+
+@app.delete("/api/ai/visual-plan/{job_id}")
+async def cancel_visual_plan(job_id: str):
+    if not _vision_jobs.cancel(job_id):
+        raise HTTPException(404, "Visual planning job not found")
+    return {"cancelled": True}
 
 # ─── CALENDAR STUDIO ──────────────────────────────────────────────────────────
 

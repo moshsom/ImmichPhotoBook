@@ -1,6 +1,18 @@
 // locales/en.js — English
 export default {
   aiPlanner: {
+    "visionToggle": "Inspect photo previews visually",
+    "visionPrivacy": "Sends up to 24 resized photo previews to your configured Ollama vision model, along with metadata and the brief. Up to 12 selections per pass. This takes longer; enable only with a trusted server.",
+    "visionSetup": "Visual review is available when STUDIO_OLLAMA_VISION_MODEL is configured.",
+    "visualLoading": "Loading album",
+    "visualShortlist": "Shortlisting candidates by metadata",
+    "visualReview": "Inspecting photo previews",
+    "visualPlanning": "Selecting visually reviewed photos",
+    "visualCancel": "Cancel visual review",
+    "visualCount": "visually reviewed",
+    "visualSkipped": "unreadable previews skipped",
+    "visualQuality": "Estimated technical quality",
+
     "title": "AI photo planner",
     "privacy": "Optional Ollama model receives the brief, dates, favorites, existing captions and recognized names from a sampled album. No image files. Review the actual photo thumbnails before applying.",
     "setup": "Not configured. Set STUDIO_OLLAMA_MODEL and STUDIO_OLLAMA_URL in the server environment to enable your local model.",

@@ -1,6 +1,18 @@
 // locales/it.js — Italiano (default)
 export default {
   aiPlanner: {
+    "visionToggle": "Analizza visivamente le anteprime",
+    "visionPrivacy": "Invia fino a 24 anteprime ridimensionate al modello visivo Ollama configurato, con metadati e testo. Fino a 12 selezioni per volta. Richiede più tempo; usa solo un server fidato.",
+    "visionSetup": "L’analisi visiva è disponibile configurando STUDIO_OLLAMA_VISION_MODEL.",
+    "visualLoading": "Caricamento album",
+    "visualShortlist": "Preselezione tramite metadati",
+    "visualReview": "Analisi delle anteprime fotografiche",
+    "visualPlanning": "Selezione delle foto analizzate",
+    "visualCancel": "Annulla analisi visiva",
+    "visualCount": "analizzate visivamente",
+    "visualSkipped": "anteprime illeggibili ignorate",
+    "visualQuality": "Qualità tecnica stimata",
+
     "title": "Selezione foto AI",
     "privacy": "Il modello Ollama opzionale riceve il testo, date, preferiti, didascalie e nomi riconosciuti da un campione dell’album. Nessun file immagine. Controlla le anteprime prima di applicare.",
     "setup": "Non configurato. Imposta STUDIO_OLLAMA_MODEL e STUDIO_OLLAMA_URL nell’ambiente del server.",
