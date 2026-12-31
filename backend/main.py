@@ -9,6 +9,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from calendar_studio import CalendarDraft, CalendarPDF
+from ai_planner import PhotoPlanRequest, provider_settings, plan_photos
 
 import config_loader
 import source_router as ic
@@ -518,7 +519,23 @@ async def generate_layout_new(req: GenerateRequest, _rl: None = Depends(rl_gener
         key=lambda a: a.get("localDateTime", "")
     )
 
-    cfg = req.config or {}
+    cfg = dict(req.config or {})
+    ai_selected_ids = cfg.pop("ai_selected_ids", None)
+    ai_exclusions = []
+    if ai_selected_ids is not None:
+        if (not isinstance(ai_selected_ids, list) or not 1 <= len(ai_selected_ids) <= 60
+                or any(not isinstance(aid, str) for aid in ai_selected_ids)
+                or len(set(ai_selected_ids)) != len(ai_selected_ids)
+                or not set(ai_selected_ids).issubset({a["id"] for a in assets})):
+            raise HTTPException(422, "AI selection must contain unique photos from this album")
+        selected = set(ai_selected_ids)
+        for asset in assets:
+            if asset["id"] not in selected:
+                ai_exclusions.append({"asset_id": asset["id"], "filename": asset.get("originalFileName", ""),
+                    "datetime": asset.get("localDateTime", ""), "reason": "ai_shortlist",
+                    "detail": "Not selected for this draft; original photo is unchanged."})
+        assets = [a for a in assets if a["id"] in selected]
+        cfg.update({"curation_target": 0, "quality_filter": False, "remove_duplicates": False})
     curation_target = cfg.get("curation_target", 0)
     if isinstance(curation_target, bool) or not isinstance(curation_target, int) or not 0 <= curation_target <= 1000:
         raise HTTPException(422, "curation_target must be an integer between 0 and 1000")
@@ -586,7 +603,7 @@ async def generate_layout_new(req: GenerateRequest, _rl: None = Depends(rl_gener
         assets = [a for a in assets if a["id"] in selected_ids]
 
     pages, transforms, log_text, page_logs, excluded_photos = generate_album(assets, profile, cfg)
-    excluded_photos = curation_exclusions + excluded_photos
+    excluded_photos = ai_exclusions + curation_exclusions + excluded_photos
     locations = extract_gps_locations(assets)
 
     # Post-process map items: generate PNG, save to cache, replace locations with map_key
@@ -1225,6 +1242,25 @@ async def delete_project(pid: str):
     if path.exists():
         path.unlink()
     return {"ok": True}
+
+# ─── OPTIONAL LOCAL AI ────────────────────────────────────────────────────────
+
+@app.get("/api/ai/status")
+async def ai_status():
+    return {"configured": provider_settings() is not None}
+
+@app.post("/api/ai/photo-plan")
+async def ai_photo_plan(req: PhotoPlanRequest, _rl: None = Depends(rl_generate)):
+    if not provider_settings():
+        raise HTTPException(503, "Configure STUDIO_OLLAMA_MODEL and STUDIO_OLLAMA_URL first")
+    try:
+        album = await ic.get_album_detail(req.album_id)
+        return await plan_photos(req, album.get("assets", []))
+    except ValueError:
+        raise HTTPException(422, "No eligible photos or model returned an invalid selection")
+    except Exception:
+        logger.exception("Local AI photo planning failed")
+        raise HTTPException(502, "Local AI planner unavailable. Check the configured Ollama model.")
 
 # ─── CALENDAR STUDIO ──────────────────────────────────────────────────────────
 

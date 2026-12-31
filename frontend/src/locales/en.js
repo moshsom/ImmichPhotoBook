@@ -1,5 +1,22 @@
 // locales/en.js — English
 export default {
+  aiPlanner: {
+    "title": "AI photo planner",
+    "privacy": "Optional Ollama model receives the brief, dates, favorites, existing captions and recognized names from a sampled album. No image files. Review the actual photo thumbnails before applying.",
+    "setup": "Not configured. Set STUDIO_OLLAMA_MODEL and STUDIO_OLLAMA_URL in the server environment to enable your local model.",
+    "brief": "Creative brief",
+    "placeholder": "A family yearbook focused on special occasions and a variety of dates",
+    "count": "Photo limit",
+    "working": "Planning…",
+    "generate": "Suggest photos",
+    "error": "AI planning failed.",
+    "review": "Review and toggle photos",
+    "candidates": "candidates considered",
+    "toggle": "Toggle photo",
+    "apply": "Use selected photos",
+    "selectedForBook": "AI-selected photos for this draft",
+    "clear": "Clear selection"
+},
   calendar: {
     "title": "Calendars",
     "subtitle": "Create a personalized twelve-month photo calendar.",

@@ -24,6 +24,14 @@ Keep the upstream MIT license and stock Immich server. Work on the studio-next b
 
 - Added a dedicated calendar workspace in the same app: twelve editable months, two photo compositions, three themes, three print sizes, English/Italian month and day labels, week-start setting, family dates, album photo picker and non-destructive auto-fill. Separate server-persisted calendar projects and a twelve-page PDF export use an original-only download path (demo assets excepted), EXIF rotation, center crop and effective-resolution warnings. HEIC decoder added to container requirements; real Immich originals and print provider formats still need integration testing. Eight new tests (28 total). Calendar previews approximate PDF typography and do not yet provide custom per-month crops, multi-photo grids, holidays or print-service ordering.
 
+- Added an opt-in Ollama metadata planner for single-album books and calendar empty months. It sends a bounded sample of dates, favorites, captions and available recognized names, plus a user brief, to the configured model; no image bytes, file paths, GPS or actual asset IDs are transmitted. The model returns numbered photo references, which are validated before users review and selectively apply thumbnails. Five new tests (33 total), including a mocked Ollama request. This is a metadata-based shortlist, not visual understanding or fully automatic storytelling.
+
+### Enable optional AI in Coolify
+- Keep the separate Ollama service private on the Docker network. Install a model that supports structured JSON output. Do not expose Ollama publicly.
+- Set `STUDIO_OLLAMA_URL=http://ollama:11434` (or the reachable private service address) and `STUDIO_OLLAMA_MODEL=<your-installed-model-name>` on the PhotoBook container. Restart it.
+- Without a model name the AI planner is disabled. No external provider is selected by default. The configured URL is where the metadata goes, so use a trusted local instance.
+- The picker is available for one selected book album or a calendar album, with explicit thumbnail review. Existing book generation builds the pages from the shortlist, and manual layout changes remain available.
+
 ## Quality gates
 - Unit tests and integration tests with demo/sample assets.
 - Visual and accessibility checks for desktop/tablet, and reliable PDF preflight.

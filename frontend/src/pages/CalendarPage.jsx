@@ -3,6 +3,7 @@ import axios from 'axios'
 import {useLang} from '../i18n.jsx'
 import {CALENDAR_SIZES,CALENDAR_THEMES,newCalendar,monthGrid,eventKey,fillCalendar} from '../utils/calendarStudio'
 import './CalendarPage.css'
+import AIPhotoPicker from '../components/AIPhotoPicker'
 
 const thumb=id=>'/api/thumb/'+encodeURIComponent(id)
 export default function CalendarPage(){
@@ -154,6 +155,11 @@ export default function CalendarPage(){
         <h2>{c.photos}</h2>
         <label>{c.album}<select value={albumId} onChange={e=>setAlbumId(e.target.value)}><option value="">{c.chooseAlbum}</option>{albums.map(a=><option key={a.id} value={a.id}>{a.albumName}</option>)}</select></label>
         <button className="btn btn-sm" disabled={!assets.length||draft.photos.every(Boolean)} onClick={()=>edit({photos:fillCalendar(draft.photos,assets)})}>{c.autoFill}</button>
+        <AIPhotoPicker key={albumId+'_'+draft.photos.join(',')} albumId={albumId}
+          count={draft.photos.filter(p=>!p).length} maxCount={draft.photos.filter(p=>!p).length}
+          exclude={draft.photos.filter(Boolean)} onApply={ids=>{
+            const remaining=[...ids];edit({photos:draft.photos.map(p=>p||remaining.shift()||null)})
+          }}/>
         {loading&&<p role="status">{c.loading}</p>}
         <div className="calendar-library-grid">{assets.slice(0,limit).map(a=><button key={a.id} aria-label={a.originalFileName||a.id} aria-pressed={draft.photos[month]===a.id} onClick={()=>setPhoto(a.id)}>
           <img loading="lazy" src={thumb(a.id)} alt=""/>

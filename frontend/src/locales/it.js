@@ -1,5 +1,22 @@
 // locales/it.js — Italiano (default)
 export default {
+  aiPlanner: {
+    "title": "Selezione foto AI",
+    "privacy": "Il modello Ollama opzionale riceve il testo, date, preferiti, didascalie e nomi riconosciuti da un campione dell’album. Nessun file immagine. Controlla le anteprime prima di applicare.",
+    "setup": "Non configurato. Imposta STUDIO_OLLAMA_MODEL e STUDIO_OLLAMA_URL nell’ambiente del server.",
+    "brief": "Descrizione creativa",
+    "placeholder": "Un album di famiglia con occasioni speciali e date diverse",
+    "count": "Limite foto",
+    "working": "Pianificazione…",
+    "generate": "Suggerisci foto",
+    "error": "Pianificazione AI non riuscita.",
+    "review": "Controlla e seleziona le foto",
+    "candidates": "candidati considerati",
+    "toggle": "Seleziona foto",
+    "apply": "Usa foto selezionate",
+    "selectedForBook": "foto AI selezionate per la bozza",
+    "clear": "Cancella selezione"
+},
   calendar: {
     "title": "Calendari",
     "subtitle": "Crea un calendario fotografico personalizzato di dodici mesi.",

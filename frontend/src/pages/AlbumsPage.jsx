@@ -5,6 +5,7 @@ import axios from 'axios'
 import { useT } from '../i18n.jsx'
 import { migrateDividerStyle } from '../components/DividerEditor'
 import { SourceContext } from '../App'
+import AIPhotoPicker from '../components/AIPhotoPicker'
 
 // ── Default config ─────────────────────────────────────────────────────────────
 const DEFAULTS = {
@@ -445,6 +446,7 @@ export default function AlbumsPage() {
   const [profiles, setProfiles]           = useState([])
   const [loading, setLoading]             = useState(true)
   const [selectedAlbums, setSelectedAlbums] = useState([])
+  const [aiSelected,setAiSelected] = useState(null)
   const [selectedProfile, setSelectedProfile] = useState('')
   const [generating, setGenerating]       = useState(false)
   const [cancelConfirm, setCancelConfirm]  = useState(false)  // show 'Sei sicuro?' inline
@@ -475,8 +477,10 @@ export default function AlbumsPage() {
     }).catch(e => setError(e.message)).finally(() => setLoading(false))
   }, [])
 
-  const toggleAlbum = (id) =>
+  const toggleAlbum = (id) => {
+    setAiSelected(null)
     setSelectedAlbums(prev => prev.includes(id) ? prev.filter(x=>x!==id) : [...prev, id])
+  }
 
   const cancelGenerate = () => {
     if (cancelConfirm) {
@@ -536,7 +540,7 @@ export default function AlbumsPage() {
         const _lang = localStorage.getItem('photobook_lang') || 'it'
         const r = await axios.post('/api/layout/generate', {
           album_id: selectedAlbums[0], profile_id: selectedProfile,
-          config: { ...genConfig, lang: _lang },
+          config: { ...genConfig, lang: _lang, ...(aiSelected?.album===selectedAlbums[0]?{ai_selected_ids:aiSelected.ids}:{}) },
         }, { signal: controller.signal })
         const { photo_transforms = {}, ...layoutData } = r.data
         const albumData = r.data.album || {}
@@ -805,6 +809,15 @@ export default function AlbumsPage() {
             </div>
           </div>
 
+          {!generating && selectedAlbums.length===1 && <>
+            <AIPhotoPicker key={selectedAlbums[0]} albumId={selectedAlbums[0]} count={20}
+              onApply={ids=>setAiSelected({album:selectedAlbums[0],ids})}/>
+            {aiSelected?.album===selectedAlbums[0]&&
+              <div className="flex gap-2 text-sm" style={{alignItems:'center',marginBottom:8}}>
+                <span>{aiSelected.ids.length} {t.aiPlanner.selectedForBook}</span>
+                <button className="btn btn-sm" onClick={()=>setAiSelected(null)}>{t.aiPlanner.clear}</button>
+              </div>}
+          </>}
           {/* Selected albums */}
           {selectedAlbums.length > 0 && (
             <div className="flex gap-2 mt-2" style={{ flexWrap:'wrap' }}>
@@ -901,3 +914,4 @@ export default function AlbumsPage() {
     </>
   )
 }
+
