@@ -11,6 +11,12 @@ const thumb = id => `/api/thumb/${encodeURIComponent(id)}?size=preview`
 const flip = id => list => list.includes(id) ? list.filter(x => x !== id) : [...list, id]
 const FIRST = 24
 
+/** A person's picture, or their initial when it cannot be loaded. */
+function Face({ person, lazy }) {
+  const [failed, setFailed] = useState(false)
+  return failed ? <b className="face-letter" aria-hidden="true">{[...person.name][0]?.toUpperCase()}</b> : <img src={portrait(person.id)} alt="" loading={lazy ? 'lazy' : undefined} onError={() => setFailed(true)}/>
+}
+
 /** Where the photos come from: people the library recognizes, or albums. */
 export function usePhotoSource() {
   const { lang, t } = useLang()
@@ -91,13 +97,13 @@ export default function PhotoSource({ source }) {
 
       {mode === 'people' && !words && readyGroups.length > 0 && <div className="ready-groups" role="group" aria-label={s.groups}>
         {readyGroups.slice(0, 4).map(g => { const faces = [...g.people, ...g.with]; return <button key={faces.map(p => p.id).join()} type="button" className="ready-group" aria-pressed={isGroup(g)} onClick={() => useGroup(g)}>
-          <span className="faces" aria-hidden="true">{faces.slice(0, 3).map(p => <img key={p.id} src={portrait(p.id)} alt=""/>)}</span><span>{pairText(g.people, g.with)}</span></button> })}
+          <span className="faces" aria-hidden="true">{faces.slice(0, 3).map(p => <Face key={p.id} person={p}/>)}</span><span>{pairText(g.people, g.with)}</span></button> })}
       </div>}
 
       {mode === 'people' ? (
         <div className="people-grid">
           {shown.map(p => <button key={p.id} type="button" className="person" aria-pressed={who.includes(p.id)} onClick={() => setWho(flip(p.id))}>
-            <span className="person-face"><img src={portrait(p.id)} alt="" loading="lazy"/>{who.includes(p.id) && <i><Icon name="check" size={16}/></i>}</span>
+            <span className="person-face"><Face person={p} lazy/>{who.includes(p.id) && <i><Icon name="check" size={16}/></i>}</span>
             <span>{p.name}</span></button>)}
         </div>
       ) : (
@@ -112,7 +118,7 @@ export default function PhotoSource({ source }) {
 
       {rest.length > 0 && (
         <div className="source-when" role="group" aria-labelledby="together-title"><h2 id="together-title">{s.togetherTitle}</h2><p className="together-hint">{s.togetherHint}</p>
-          <div className="chips">{shownRest.map(p => <button key={p.id} type="button" className="chip face-chip" aria-pressed={others.includes(p.id)} onClick={() => setOthers(flip(p.id))}><img src={portrait(p.id)} alt="" loading="lazy"/>{p.name}</button>)}</div>
+          <div className="chips">{shownRest.map(p => <button key={p.id} type="button" className="chip face-chip" aria-pressed={others.includes(p.id)} onClick={() => setOthers(flip(p.id))}><Face person={p} lazy/>{p.name}</button>)}</div>
           {shownRest.length < rest.length && <button type="button" className="quiet" onClick={() => setAllRest(true)}>{s.showAll(rest.length)}</button>}
         </div>
       )}
@@ -127,6 +133,7 @@ export default function PhotoSource({ source }) {
 
 /** The small overlapping pictures of what is chosen. */
 export function ChosenFaces({ source, size }) {
-  const pictures = source.mode === 'people' ? source.chosenPeople.map(p => [p.id, portrait(p.id)]) : source.chosenAlbums.filter(a => a.albumThumbnailAssetId).map(a => [a.id, thumb(a.albumThumbnailAssetId)])
-  return <span className={`faces${size ? ' ' + size : ''}`} aria-hidden="true">{pictures.slice(0, 4).map(([id, src]) => <img key={id} src={src} alt=""/>)}</span>
+  return <span className={`faces${size ? ' ' + size : ''}`} aria-hidden="true">
+    {source.mode === 'people' ? source.chosenPeople.slice(0, 4).map(p => <Face key={p.id} person={p}/>)
+      : source.chosenAlbums.filter(a => a.albumThumbnailAssetId).slice(0, 4).map(a => <img key={a.id} src={thumb(a.albumThumbnailAssetId)} alt=""/>)}</span>
 }

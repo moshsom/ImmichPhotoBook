@@ -103,3 +103,6 @@ The quiet style of these screens is in `frontend/src/components/fine.css`. The o
 
 ### Photos of people together
 "Only photos together with" takes a second set of people. Every photo then shows at least one person from each side, for example a grandchild with either grandparent. `/api/people-album` takes them as `together_with`. Used combinations are kept in `/data/people_groups.json` (the last six) and offered as one-tap choices; photos are searched again each time.
+
+### Sample pictures
+Demo photos come from picsum.photos. When that site does not answer, `demo_pictures.py` draws them, people included. Drawings are never saved in the cache, so the photos return when the site does. Anyone whose picture cannot be loaded, in the demo or from Immich, is shown with their initial.

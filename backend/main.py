@@ -18,6 +18,7 @@ from ai_vision import VisualPlanRequest
 from vision_jobs import VisionJobs
 from ai_designer import DesignRequest, LookRequest, plan_design, plan_look
 from album_generator import _get_all_faces
+import demo_pictures
 import people as people_store
 
 import config_loader
@@ -474,7 +475,8 @@ async def get_thumbnail(asset_id: str, size: str = "thumbnail", t: str = ""):
         return Response(cache_key.read_bytes(), media_type="image/jpeg", headers=_NC)
     try:
         data = await ic.get_asset_thumbnail(asset_id, size)
-        cache_key.write_bytes(data)
+        if not demo_pictures.is_drawn(data):
+            cache_key.write_bytes(data)
         return Response(data, media_type="image/jpeg", headers=_NC)
     except Exception as e:
         raise HTTPException(502, f"Thumb error: {e}")
@@ -586,7 +588,8 @@ async def generate_layout_new(req: GenerateRequest, _rl: None = Depends(rl_gener
         if data:
             cache_path = CACHE_DIR / f"{aid}_thumbnail.jpg"
             try:
-                cache_path.write_bytes(data)
+                if not demo_pictures.is_drawn(data):
+                    cache_path.write_bytes(data)
                 th = (asset.get("thumbhash") or "").strip()
                 if th:
                     (CACHE_DIR / f"{aid}_thumbhash.txt").write_text(th)

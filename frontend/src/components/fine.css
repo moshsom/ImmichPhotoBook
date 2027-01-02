@@ -22,7 +22,7 @@
 .people-grid { display: flex; flex-wrap: wrap; justify-content: center; gap: 32px 28px; }
 .person { width: 132px; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 4px 0; border: 0; border-radius: var(--radius-lg); background: none; font-size: 16px; font-weight: 550; line-height: 1.25; cursor: pointer; overflow-wrap: anywhere; }
 .person-face { position: relative; width: 120px; height: 120px; border-radius: 50%; background: var(--border); transition: transform 220ms cubic-bezier(.3, 1.2, .5, 1), box-shadow var(--transition); }
-.person-face img { display: block; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+.person-face :is(img, .face-letter) { display: block; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
 .person:hover .person-face { transform: scale(1.03); box-shadow: var(--shadow); }
 .person[aria-pressed=true] .person-face { box-shadow: 0 0 0 4px var(--bg3), 0 0 0 7px var(--accent); }
 .person-face i { position: absolute; right: 2px; bottom: 2px; display: grid; place-items: center; width: 32px; height: 32px; border: 3px solid var(--bg3); border-radius: 50%; background: var(--accent); color: var(--on-accent); }
@@ -34,7 +34,7 @@
 .source-when { margin-top: 48px; }
 .together-hint { max-width: 52ch; margin: -6px auto 16px; text-align: center; color: var(--text2); text-wrap: balance; }
 .fine .face-chip { display: inline-flex; align-items: center; gap: 10px; padding: 5px 18px 5px 6px; }
-.face-chip img { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; background: var(--border); }
+.face-chip :is(img, .face-letter) { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; background: var(--border); }
 .ready-groups { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-bottom: 36px; }
 .ready-group { display: flex; align-items: center; gap: 12px; max-width: 100%; min-height: 60px; padding: 8px 20px 8px 10px; border: 0; border-radius: 99px; background: var(--bg); color: var(--text); font-size: 15px; font-weight: 550; text-align: left; cursor: pointer; }
 .ready-group:hover { box-shadow: var(--shadow); }
@@ -48,10 +48,13 @@
 .fine-bar .quiet { margin: 0; }
 .fine-bar .btn-primary { min-height: 52px; padding-inline: 26px; border-radius: 16px; font-size: 16px; }
 .faces { display: flex; flex-shrink: 0; }
-.faces img { width: 44px; height: 44px; border: 2px solid var(--bg); border-radius: 50%; object-fit: cover; background: var(--border); }
-.faces img + img { margin-left: -14px; }
-.faces.large img { width: 112px; height: 112px; border-width: 4px; border-color: var(--bg3); }
-.faces.large img + img { margin-left: -28px; }
+.faces :is(img, .face-letter) { width: 44px; height: 44px; border: 2px solid var(--bg); border-radius: 50%; object-fit: cover; background: var(--border); }
+.faces > * + * { margin-left: -14px; }
+.faces.large > * { width: 112px; height: 112px; border-width: 4px; border-color: var(--bg3); }
+.faces.large > * + * { margin-left: -28px; }
+
+.face-letter.face-letter { display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); font-size: 17px; font-weight: 600; }
+.person-face .face-letter.face-letter { font-size: 44px; }
 
 .making { position: fixed; inset: 0; z-index: 70; display: grid; place-content: center; justify-items: center; gap: 26px; padding: 24px; text-align: center; background: var(--bg3); animation: fade 260ms ease; }
 .making strong { font-size: 24px; font-weight: 600; letter-spacing: -.015em; }

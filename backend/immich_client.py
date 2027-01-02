@@ -3,6 +3,7 @@ immich_client.py — Async HTTP client for Immich.
 Uses a shared httpx.AsyncClient with connection pooling for the duration of each
 fetch session, instead of creating a new client per request.
 """
+import time
 import asyncio
 import httpx
 import json
@@ -49,8 +50,12 @@ def _make_client(read_timeout: float = 60.0) -> httpx.AsyncClient:
 
 # ── Demo mode helpers ─────────────────────────────────────────────────────────
 
+_demo_offline_until = 0.0
+
 async def _demo_fetch_image(asset_id: str, hires: bool = False) -> bytes:
+    global _demo_offline_until
     import demo_data as _dd
+    import demo_pictures
     asset = _dd.ASSET_MAP.get(asset_id)
     if not asset:
         raise Exception(f"Demo asset not found: {asset_id}")
@@ -60,10 +65,16 @@ async def _demo_fetch_image(asset_id: str, hires: bool = False) -> bytes:
         scale = 320 / max(w, h)
         w, h = max(1, int(w * scale)), max(1, int(h * scale))
     url = f"https://picsum.photos/id/{picsum_id}/{w}/{h}"
-    async with _make_client(30.0) as client:
-        r = await client.get(url)
-        r.raise_for_status()
-        return r.content
+    if time.monotonic() >= _demo_offline_until:
+        try:
+            async with _make_client(8.0) as client:
+                r = await client.get(url)
+                r.raise_for_status()
+                return r.content
+        except httpx.HTTPError as e:
+            logger.warning("Sample photo site not reachable, using drawn pictures: %s", type(e).__name__)
+            _demo_offline_until = time.monotonic() + 300
+    return await asyncio.to_thread(demo_pictures.picture, asset, hires)
 
 
 async def _demo_fetch_bulk(
@@ -193,12 +204,14 @@ async def get_person_thumbnail(person_id: str) -> bytes:
         import demo_data as _dd
         from PIL import Image
         asset, face = _dd.DEMO_PORTRAITS[person_id]
-        with Image.open(io.BytesIO(await _demo_fetch_image(asset["id"]))) as image:
+        with Image.open(io.BytesIO(await _demo_fetch_image(asset["id"], hires=True))) as image:
             k = image.width / face["imageWidth"]
             box = [face[key] * k for key in ("boundingBoxX1", "boundingBoxY1", "boundingBoxX2", "boundingBoxY2")]
-            side = min(box[2] - box[0], box[3] - box[1])
+            half = .62 * max(box[2] - box[0], box[3] - box[1])
+            x, y = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
+            half = min(half, x, y, image.width - x, image.height - y)
             out = io.BytesIO()
-            image.convert("RGB").crop((int(box[0]), int(box[1]), int(box[0] + side), int(box[1] + side))).resize((250, 250)).save(out, "JPEG")
+            image.convert("RGB").crop((int(x - half), int(y - half), int(x + half), int(y + half))).resize((250, 250)).save(out, "JPEG")
             return out.getvalue()
     async with _make_client(30.0) as client:
         r = await client.get(f"{get_base_url()}/people/{person_id}/thumbnail", headers={**get_headers(), "Accept": "image/jpeg"})
