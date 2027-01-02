@@ -37,13 +37,15 @@ _BARCELLONA_GPS = [
 
 # ── Face helpers ───────────────────────────────────────────────────────────────
 
+PERSON_IDS = {name: _uid(5001 + i) for i, name in enumerate(("Marco Rossi", "Laura Rossi", "Emma", "Nonna Lucia"))}
+
 def _make_faces(n: int, w: int, h: int, specs: list) -> list:
     """specs: list of (name, (x1f, y1f, x2f, y2f)) in 0..1 fractions."""
     people = []
     for i, (name, (x1f, y1f, x2f, y2f)) in enumerate(specs):
         base = n * 10000 + i * 1000
         people.append({
-            "id": _uid(base + 1),
+            "id": PERSON_IDS[name],
             "name": name,
             "faces": [{
                 "id": _uid(base + 2),
@@ -100,8 +102,11 @@ _TOS_WH = [
 _TOS_CAP = {2: "Duomo di Firenze all'alba", 5: "Le torri di San Gimignano",
             11: "Piazza del Campo, Siena",  15: "Torre di Pisa al tramonto"}
 _TOS_FAV = {2, 5, 11, 15}
+_EMMA = ("Emma", (0.30, 0.14, 0.56, 0.44))
+_NONNA = ("Nonna Lucia", (0.42, 0.18, 0.70, 0.48))
+_TOS_FACES = {2: [_EMMA], 3: [_EMMA], 6: [_NONNA], 8: [_EMMA], 10: [_EMMA, _NONNA], 14: [_EMMA], 17: [_NONNA]}
 _TOS = [_asset(_i + 1, _T0 + timedelta(hours=_i * 8), 10 + _i, *_TOS_WH[_i],
-               gps=_g(_TOSCANA_GPS, _i), caption=_TOS_CAP.get(_i + 1, ""),
+               gps=_g(_TOSCANA_GPS, _i), caption=_TOS_CAP.get(_i + 1, ""), faces=_TOS_FACES.get(_i + 1),
                fav=(_i + 1 in _TOS_FAV)) for _i in range(18)]
 
 # ── Album 2: Dolomiti Estate (17 photos, picsum 28–44) ────────────────────────
@@ -115,8 +120,9 @@ _DOL_WH = [
 _DOL_CAP = {19: "Le Tre Cime di Lavaredo", 23: "Lago di Braies al mattino",
             30: "Panorama dal Sass Pordoi"}
 _DOL_FAV = {19, 23, 30}
+_DOL_FACES = {n: [_EMMA] for n in (19, 21, 22, 26, 28, 31, 34)} | {24: [_NONNA], 29: [_EMMA, _NONNA]}
 _DOL = [_asset(_i + 19, _D0 + timedelta(hours=_i * 9), 28 + _i, *_DOL_WH[_i],
-               gps=_g(_DOLOMITI_GPS, _i), caption=_DOL_CAP.get(_i + 19, ""),
+               gps=_g(_DOLOMITI_GPS, _i), caption=_DOL_CAP.get(_i + 19, ""), faces=_DOL_FACES.get(_i + 19),
                fav=(_i + 19 in _DOL_FAV)) for _i in range(17)]
 
 # ── Album 3: Famiglia (13 photos, picsum 45–57, faces) ────────────────────────
@@ -161,6 +167,12 @@ _BAR = [_asset(_i + 49, _B0 + timedelta(hours=_i * 10), 58 + _i, *_BAR_WH[_i],
 
 ALL_ASSETS = _TOS + _DOL + _FAM + _BAR
 ASSET_MAP: dict[str, dict] = {a["id"]: a for a in ALL_ASSETS}
+
+# ── People ───────────────────────────────────────────────────────────────────
+
+DEMO_PEOPLE = [{"id": PERSON_IDS[name], "name": name, "birthDate": born, "isHidden": False, "isFavorite": name == "Emma"}
+               for name, born in (("Emma", "2019-05-14"), ("Marco Rossi", "1985-01-18"), ("Laura Rossi", "1987-09-03"), ("Nonna Lucia", "1952-02-29"))]
+DEMO_PORTRAITS = {p["id"]: next((a, x["faces"][0]) for a in ALL_ASSETS for x in a["people"] if x["id"] == p["id"]) for p in DEMO_PEOPLE}
 
 # ── Albums ────────────────────────────────────────────────────────────────────
 

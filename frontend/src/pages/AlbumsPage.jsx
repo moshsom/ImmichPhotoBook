@@ -8,6 +8,7 @@ import { SourceContext } from '../App'
 import AIPhotoPicker from '../components/AIPhotoPicker'
 import FlowSteps from '../components/FlowSteps'
 import Icon from '../components/Icon'
+import PhotoSource, { usePhotoSource, ChosenFaces } from '../components/PhotoSource'
 import { BOOK_THEMES, bookTheme, bookCover, designBook } from '../utils/bookLooks'
 import { looksFromPalette } from '../studio/looks'
 import LookPrompt from '../studio/LookPrompt'
@@ -399,7 +400,10 @@ export default function AlbumsPage() {
   const abortRef = useRef(null)  // AbortController for the current request
   const [error, setError]                 = useState(null)
   const [stadiaKeySet, setStadiaKeySet]   = useState(false)
-  const [search, setSearch]               = useState('')
+  const source = usePhotoSource()
+  const [resolving, setResolving]         = useState(false)
+  const [sourceError, setSourceError]     = useState('')
+  const [wider, setWider]                 = useState(false)
   const [showConfig, setShowConfig]       = useState(false)
   const [genConfig, setGenConfig]         = useState(loadConfig)
 
@@ -407,12 +411,7 @@ export default function AlbumsPage() {
 
   useEffect(() => {
     axios.get('/api/config').then(r => setStadiaKeySet(!!r.data.stadia_api_key_set)).catch(() => {})
-    Promise.all([
-      axios.get('/api/albums').catch(() => ({ data: [] })),
-      axios.get('/api/profiles').catch(() => ({ data: [] })),
-    ]).then(([ar, pr]) => {
-      const sorted = (ar.data || []).sort((a,b) => new Date(b.endDate||0) - new Date(a.endDate||0))
-      setAlbums(sorted)
+    axios.get('/api/profiles').catch(() => ({ data: [] })).then(pr => {
       setProfiles(pr.data || [])
       if (pr.data?.length) {
         const lastPid = localStorage.getItem(LAST_PROFILE_KEY)
@@ -437,9 +436,14 @@ export default function AlbumsPage() {
     return () => controller.abort()
   }, [step, albumKey])
 
-  const toggleAlbum = (id) => {
-    setAiSelected(null)
-    setSelectedAlbums(prev => prev.includes(id) ? prev.filter(x=>x!==id) : [...prev, id])
+  const useSource = async () => {
+    setResolving(true); setSourceError('')
+    try {
+      const { albums: from, wider } = await source.resolve(24)
+      const ids = from.map(al => al.id)
+      if (ids.join() !== selectedAlbums.join()) setAiSelected(null)
+      setAlbums(from); setSelectedAlbums(ids); setWider(wider); goTo('style')
+    } catch (e) { setSourceError(e.response?.status === 422 ? t.source.noPhotos : t.studio.makeError) } finally { setResolving(false) }
   }
 
   const cancelGenerate = () => {
@@ -603,7 +607,6 @@ export default function AlbumsPage() {
   }
 
 
-  const filtered = albums.filter(al => al.albumName?.toLowerCase().includes(search.toLowerCase()))
 
   const chosen = selectedAlbums.map(id => albums.find(al => al.id === id)).filter(Boolean)
   const photoTotal = chosen.reduce((sum, al) => sum + (al.assetCount || 0), 0)
@@ -630,56 +633,25 @@ export default function AlbumsPage() {
     <div className="summary" aria-live="polite">
       {chosen.length === 0 ? c.none : <>
         <strong>{chosen.map(al => al.albumName).join(', ')}</strong>
-        {c.selected(chosen.length, aiSelected ? aiSelected.ids.length : photoTotal)}
+        {chosen[0].people_ids ? t.studio.photoCount(aiSelected ? aiSelected.ids.length : photoTotal) : c.selected(chosen.length, aiSelected ? aiSelected.ids.length : photoTotal)}
       </>}
     </div>
   )
 
   if (step === 'photos') return (
-    <div className="create-page">
-      <header className="page-header">
+    <div className="fine">
+      <div className="fine-in">
         <FlowSteps current="photos"/>
-        <div className="flex justify-between items-center">
-          <div><h1>{c.photosTitle}</h1><p>{c.photosHint}</p></div>
-          <div className="search">
-            <Icon name="search"/>
-            <input className="form-input" type="search" aria-label={c.search} placeholder={c.search}
-              value={search} onChange={e => setSearch(e.target.value)}/>
-          </div>
-        </div>
-      </header>
-      <div className="page-body">
-        {filtered.length === 0 ? (
-          <div className="empty-state">
-            <Icon name="photos" size={32}/>
-            <h2>{a.noAlbums}</h2>
-            <p>{albums.length === 0 ? a.noAlbumsImmich : a.noAlbumsSearch(search)}</p>
-          </div>
-        ) : (
-          <div className="album-grid">
-            {filtered.map(album => {
-              const on = selectedAlbums.includes(album.id)
-              return (
-                <button key={album.id} type="button" className="album-card" aria-pressed={on} onClick={() => toggleAlbum(album.id)}>
-                  <span className="album-thumb">
-                    {album.albumThumbnailAssetId && <img src={`/api/thumb/${album.albumThumbnailAssetId}?size=preview`} alt="" loading="lazy"/>}
-                    {on && <span className="album-check"><Icon name="check"/></span>}
-                  </span>
-                  <span className="album-info">
-                    <strong>{album.albumName}</strong>
-                    <span>{a.photos(album.assetCount || 0)}{album.endDate &&
-                      ` · ${new Date(album.endDate).toLocaleDateString(a.localeDateLocale, { month:'short', year:'numeric', timeZone:'UTC' })}`}</span>
-                  </span>
-                </button>
-              )
-            })}
-          </div>
-        )}
+        <header className="fine-head"><h1>{source.mode === 'people' ? c.whoTitle : c.photosTitle}</h1><p>{source.mode === 'people' ? c.whoHint : c.photosHint}</p></header>
+        {sourceError && <p role="alert" className="form-error">{sourceError}</p>}
+        <PhotoSource source={source}/>
       </div>
-      <div className="action-bar">
-        {summary}
-        <button className="btn btn-primary btn-lg" disabled={!chosen.length} onClick={() => goTo('style')}>{c.continue}</button>
-      </div>
+      {source.ready && <div className="fine-bar"><div className="fine-bar-in">
+        <ChosenFaces source={source}/>
+        <div className="what" aria-live="polite"><strong>{source.names.join(', ')}</strong>
+          <span>{source.mode === 'people' ? t.source[source.when] || source.when : c.selected(source.chosenAlbums.length, source.chosenAlbums.reduce((n, al) => n + (al.assetCount || 0), 0))}</span></div>
+        <button className="btn btn-primary" disabled={resolving} onClick={useSource}>{resolving && <span className="spinner"/>}{c.continue}</button>
+      </div></div>}
     </div>
   )
 
@@ -687,7 +659,7 @@ export default function AlbumsPage() {
     <div className="create-page">
       <header className="page-header">
         <FlowSteps current="style" onStep={{ photos: generating ? null : () => goTo('photos') }}/>
-        <h1>{c.styleTitle}</h1><p>{c.styleHint}</p>
+        <h1>{c.styleTitle}</h1><p>{c.styleHint}</p>{wider && <p role="status">{t.source.wider}</p>}
       </header>
       <div className="page-body">
         <section className="choice-section">

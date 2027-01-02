@@ -314,3 +314,17 @@ async def fetch_assets_bulk(
 async def enrich_assets(assets: list[dict], fields: list[str] = None) -> list[dict]:
     return assets
 
+
+# A folder knows nothing about the people in its photos.
+
+async def get_people() -> list[dict]:
+    return []
+
+
+async def get_person_thumbnail(person_id: str) -> bytes:
+    raise Exception("Local photos have no people")
+
+
+async def find_assets(person_id: str | None = None, album_id: str | None = None,
+                      after: str | None = None, before: str | None = None, limit: int = 1000) -> list[dict]:
+    return []

@@ -35,6 +35,7 @@ class PlacedPhoto(BaseModel):
     fx: Unit = 0.5
     fy: Unit = 0.42
     zoom: float = Field(default=1, ge=1, le=5)
+    round: bool = False
     score: float = 0
 
 
@@ -102,6 +103,8 @@ class StudioProject(BaseModel):
     day_photos: dict[str, PlacedPhoto] = Field(default_factory=dict, max_length=366)
     palette: list[Hex] = Field(default_factory=list, max_length=3)
     pool: list[PoolPhoto] = Field(default_factory=list, max_length=400)
+    hidden: list[AssetID] = Field(default_factory=list, max_length=2000)
+    people: list[AssetID] = Field(default_factory=list, max_length=30)
     pages: list[Page]
 
     @model_validator(mode="before")

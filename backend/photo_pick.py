@@ -25,19 +25,23 @@ def shortlist(assets, limit=MAX_SCAN):
         months[(a.get("localDateTime") or a.get("fileCreatedAt") or "")[5:7]].append(a)
     if len(seen) <= limit:
         return [a for group in months.values() for a in group]
-    share, chosen = max(1, limit // len(months)), []
-    left = []
+    share, chosen, left = max(1, limit // len(months)), [], []
     for group in months.values():
         group.sort(key=lambda a: (a.get("localDateTime") or a.get("fileCreatedAt") or "", a["id"]))
-        favorites = [a for a in group if a.get("isFavorite")]
-        rest = [a for a in group if not a.get("isFavorite")]
-        even = rest[::max(1, len(rest) // max(1, share - len(favorites)))] if len(favorites) < share else []
-        picked = (favorites + even)[:share]
+        picked = []
+        # Favorites first, then photos of several chosen people together, then the rest, each spread over the month.
+        for tier in (lambda a: a.get("isFavorite"), lambda a: not a.get("isFavorite") and a.get("_together"),
+                     lambda a: not a.get("isFavorite") and not a.get("_together")):
+            picked += spread([a for a in group if tier(a)], share - len(picked))
         ids = {a["id"] for a in picked}
         chosen += picked
         left += [a for a in group if a["id"] not in ids]
-    room = limit - len(chosen)
-    return chosen + (left[::max(1, len(left) // room)][:room] if room > 0 and left else [])
+    return chosen + spread(left, limit - len(chosen))
+
+
+def spread(rows, count):
+    """Up to count rows, evenly spaced."""
+    return rows if len(rows) <= count else [rows[i * len(rows) // count] for i in range(max(0, count))]
 
 
 def difference_hash(image, size=8):
@@ -71,8 +75,10 @@ def palette(tones):
     return [color for _, color in picked]
 
 
-def rank(assets, thumbs, faces_of):
-    """Score, find the subject and leave out near-identical shots taken together."""
+def rank(assets, thumbs, faces_of, keep_similar=False):
+    """Score, find the subject and leave out near-identical shots taken together.
+
+    _together marks a photo showing several of the chosen people; it is worth a little more."""
     rows = []
     for a in assets:
         raw = thumbs.get(a["id"])
@@ -91,7 +97,7 @@ def rank(assets, thumbs, faces_of):
             fx, fy = (x1 + x2) / 2, (y1 + y2) / 2
         exif = a.get("exifInfo") or {}
         ar = image.width / image.height
-        score = _quality(a, raw) + (0.1 if faces else 0) - (0.15 if not 0.4 < ar < 2.4 else 0)
+        score = _quality(a, raw) + (0.1 if faces else 0) + (0.08 if a.get("_together") else 0) - (0.15 if not 0.4 < ar < 2.4 else 0)
         rows.append({"id": a["id"], "ar": round(ar, 4), "fx": round(min(1, max(0, fx)), 3), "fy": round(min(1, max(0, fy)), 3),
                      "score": round(min(1, max(0, score)), 4), "date": (a.get("localDateTime") or a.get("fileCreatedAt") or "")[:19],
                      "place": ", ".join(str(exif[k]) for k in ("city", "country") if exif.get(k))[:120],
@@ -99,7 +105,7 @@ def rank(assets, thumbs, faces_of):
     rows.sort(key=lambda r: (-r["score"], r["date"], r["id"]))
     kept = []
     for r in rows:
-        if not any(k["date"][:10] == r["date"][:10] and (k["_hash"] ^ r["_hash"]).bit_count() <= 6 for k in kept):
+        if keep_similar or not any(k["date"][:10] == r["date"][:10] and (k["_hash"] ^ r["_hash"]).bit_count() <= 6 for k in kept):
             kept.append(r)
     tones = [t for r in kept[:30] for t in r["_tones"]]
     return {"photos": [{k: v for k, v in r.items() if k[0] != "_"} for r in kept], "palette": palette(tones),

@@ -81,3 +81,15 @@ With Ollama:
 - Books use the same looks for cover, spine, section pages, paper and captions, both when a book is made and in the designer. The cover uses the best photo of the albums and an editable title that shrinks to fit.
 - Fixed: a moved photo on a cover or section page printed in a different position than shown.
 - Not tested yet: a live AI model (Anthropic, OpenAI or Ollama; tests use stand-in servers), a real Immich library and a printed proof. The PDF of calendars, cards and prints is trim size without bleed.
+
+## Starting from people
+
+Calendars, cards, prints and books start with "Who is it about?" when Immich has named people. Albums remain one tap away.
+
+- `POST /api/people-album` searches Immich for the chosen people and period and saves up to 240 photos as a fixed album in `/data/people_albums`. The rest of the app reads it like any album. If the last 12 months hold fewer than 24 photos, earlier ones are added and the page says so.
+- Birthdays come from the birth date saved with a person in Immich. They are put on new calendars with a small round portrait, and can be switched off under Details or added later in the Dates tab.
+- Tapping a photo on a page shows alternatives from the same month and the same day. "Never use this photo" is stored in `/data/never_use.json`. It can be undone there and then, or in Settings. Nothing is changed in Immich.
+- The Immich API key needs `album.read`, `asset.read`, `asset.view`, `asset.download`, `person.read` and `face.read`. Without `person.read` the app starts from albums. Without `face.read` on Immich 3 or later, photos are framed without knowing where the faces are and birthdays have no portrait.
+- Immich 3 and later return albums without their photos. `get_album_detail` then finds them through search.
+
+The quiet style of these screens is in `frontend/src/components/fine.css`. The other screens still use the previous style.

@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import axios from 'axios'
+import NeverUsed from '../components/NeverUsed'
 import { useT, useLang, LOCALES } from '../i18n.jsx'
 
 export default function ConfigPage() {
@@ -133,6 +134,8 @@ export default function ConfigPage() {
             </button>
           </div>
         </div>
+
+        <NeverUsed/>
 
         <div className="card">
           <div className="card-title">{t.config.mapsTitle}</div>

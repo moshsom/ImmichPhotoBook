@@ -23,5 +23,13 @@ def _get_source():
     return immich_client
 
 
+async def get_album_detail(album_id: str) -> dict:
+    """Albums made from people are kept by this app; the rest come from the photo source."""
+    import people
+    if album_id.startswith(people.PREFIX):
+        return people.load_album(album_id)
+    return await _get_source().get_album_detail(album_id)
+
+
 def __getattr__(name: str):
     return getattr(_get_source(), name)

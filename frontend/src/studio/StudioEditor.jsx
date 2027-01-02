@@ -10,10 +10,11 @@ import { LOOKS, looksFromPalette, normalizeLook } from './looks'
 import { FONTS, DISPLAY_FONTS, family, measure, loadFonts } from './fonts'
 import { MOTIFS, STICKERS } from './motifs'
 import { KIND_SIZES, buildScene, monthName, pageLook } from './scene'
-import { applyLook, autoDesign, layoutChoices, layoutKey, layOut, moveYear, newExtra, shufflePage, slim } from './auto'
+import { addBirthdays, missingBirthdays } from '../utils/birthdays'
+import SwapPanel, { PhotoGrid } from './SwapPanel'
+import { applyLook, autoDesign, layoutChoices, layoutKey, moveYear, newExtra, relay, shufflePage, slim } from './auto'
 import { eventKey } from '../utils/dates'
 
-const thumb = id => `/api/thumb/${encodeURIComponent(id)}`
 const GROUP_MS = 900
 function reducer(state, action) {
   const { past, now, future } = state
@@ -26,14 +27,14 @@ function reducer(state, action) {
   return { past: joined ? past : [...past.slice(-59), now], now: next, future: [], group: action.group, at: action.at }
 }
 
-export default function StudioEditor({ id, initial }) {
+export default function StudioEditor({ id, initial, note = '' }) {
   const { lang, t } = useLang(), s = t.studio
   const [history, dispatch] = useReducer(reducer, { past: [], now: initial, future: [] })
   const draft = history.now, kind = draft.kind, calendar = kind === 'calendar'
   const [index, setIndex] = useState(0)
   const [tab, setTab] = useState('look')
   const [selected, setSelected] = useState(null)
-  const [status, setStatus] = useState('')
+  const [status, setStatus] = useState(note)
   const [error, setError] = useState('')
   const [saving, setSaving] = useState('saved')
   const [exporting, setExporting] = useState(false)
@@ -89,6 +90,17 @@ export default function StudioEditor({ id, initial }) {
     return () => window.removeEventListener('keydown', keys)
   }, [selected, index])
 
+  // "Never use" follows the document, so undo brings the photo back everywhere.
+  const never = useRef(initial.hidden)
+  useEffect(() => {
+    const was = never.current, now = draft.hidden
+    if (was === now) return
+    never.current = now
+    const tell = (id, on) => axios.post('/api/never-use', { id, never: on }).catch(() => setError(s.neverError))
+    now.filter(x => !was.includes(x)).forEach(x => tell(x, true))
+    was.filter(x => !now.includes(x)).forEach(x => tell(x, false))
+  }, [draft.hidden])
+
   const setPhoto = useCallback((i, patch, group) => editPage(p => ({ photos: p.photos.map((x, k) => k === i && x ? { ...x, ...patch } : x) }), group), [editPage])
   const setExtra = useCallback((eid, patch, group) => editPage(p => ({ extras: p.extras.map(x => x.id === eid ? { ...x, ...patch } : x) }), group), [editPage])
   const removeExtra = eid => { editPage(p => ({ extras: p.extras.filter(x => x.id !== eid) })); setSelected(null) }
@@ -116,6 +128,7 @@ export default function StudioEditor({ id, initial }) {
   const tabs = [['look', 'look'], ['layout', 'layout'], ['photos', 'photos'], ['text', 'text'], ...(calendar ? [['dates', 'date']] : []), ['details', 'settings']]
   const strip = useRef(null)
   useEffect(() => { strip.current?.children[index]?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' }) }, [index])
+  const photo = selected?.type === 'photo' && page.photos[selected.i]
   const shared = { s, lang, draft, index, page, edit, editPage, selected, setSelected, setPhoto, setExtra, removeExtra, addExtra, setTab, setStatus, setError }
 
   return (
@@ -127,7 +140,7 @@ export default function StudioEditor({ id, initial }) {
         <button className="icon-btn" aria-label={s.redo} title={s.redo} disabled={!history.future.length} onClick={() => dispatch({ type: 'redo' })}><Icon name="redo"/></button>
         <button className="btn btn-primary" disabled={exporting} onClick={download}>{exporting ? <span className="spinner"/> : <Icon name="download"/>}<span className="label">{s.download}</span></button>
       </div>
-      {(status || error) && <div className={`studio-note${error ? ' bad' : ''}`} role={error ? 'alert' : 'status'}><span>{error || status}</span><button className="icon-btn" aria-label={t.shell.dismiss} onClick={() => { setStatus(''); setError('') }}><Icon name="close" size={16}/></button></div>}
+      {(status || error) && <div className={`studio-note${error ? ' bad' : ''}`} role={error ? 'alert' : 'status'}><span>{error || status}</span>{!error && status === s.neverDone && <button className="btn btn-sm" onClick={() => { dispatch({ type: 'undo' }); setStatus('') }}>{s.undo}</button>}<button className="icon-btn" aria-label={t.shell.dismiss} onClick={() => { setStatus(''); setError('') }}><Icon name="close" size={16}/></button></div>}
       <div className="studio-body">
         <section className="studio-stage" aria-label={pageName(index)}>
           <div className="studio-page"><StudioCanvas draft={draft} index={index} selected={selected} onSelect={choose} onPhoto={setPhoto} onExtra={setExtra} label={pageName(index)}
@@ -143,6 +156,7 @@ export default function StudioEditor({ id, initial }) {
           </nav>}
         </section>
         <aside className="studio-panel">
+          {photo ? <SwapPanel key={`${index}:${selected.i}`} {...shared}/> : <>
           <div className="studio-tabs" role="tablist">
             {tabs.map(([key, icon]) => <button key={key} role="tab" aria-selected={tab === key} onClick={() => setTab(key)}><Icon name={icon} size={20}/>{s.tabs[key]}</button>)}
           </div>
@@ -153,7 +167,7 @@ export default function StudioEditor({ id, initial }) {
             {tab === 'text' && <TextTab {...shared}/>}
             {tab === 'dates' && <DatesTab {...shared}/>}
             {tab === 'details' && <DetailsTab {...shared} go={go}/>}
-          </div>
+          </div></>}
         </aside>
       </div>
     </div>
@@ -198,26 +212,17 @@ function LayoutCard({ draft, index, choice, on, onUse, label }) {
   return <button className="look-card" aria-pressed={on} aria-label={label} onClick={onUse}><PageThumb draft={preview} index={index}/></button>
 }
 
-function PhotosTab({ s, draft, index, page, edit, editPage, selected, setSelected, setPhoto, setError }) {
-  const [albums, setAlbums] = useState([]), [busy, setBusy] = useState(false), [limit, setLimit] = useState(60), [note, setNote] = useState('')
+function PhotosTab({ s, draft, index, page, edit, editPage, selected, setSelected, setError }) {
+  const [albums, setAlbums] = useState([]), [busy, setBusy] = useState(false), [note, setNote] = useState('')
   useEffect(() => { axios.get('/api/albums').then(r => setAlbums(r.data)).catch(() => {}) }, [])
-  const at = selected?.type === 'photo' ? selected.i : -1, photo = page.photos[at], day = selected?.type === 'day' ? selected.date : ''
-  const used = useMemo(() => new Set(draft.pages.flatMap(p => p.photos.map(x => x?.id))), [draft.pages])
-  const month = draft.kind === 'calendar' && index ? String(index).padStart(2, '0') : ''
-  const pool = useMemo(() => [...draft.pool].sort((a, b) => (month ? (b.date.slice(5, 7) === month) - (a.date.slice(5, 7) === month) : 0) || b.score - a.score), [draft.pool, month])
-  const relay = photos => { const { cost, ...rest } = layOut(draft, index, photos, { arrangeAs: page.arrange === 'full' && photos.length > 1 ? 'inset' : page.arrange === 'snaps' && photos.length === 1 ? 'inset' : page.arrange }); editPage(rest) }
+  const day = selected?.type === 'day' ? selected.date : '', empty = selected?.type === 'photo' ? selected.i : -1
   const pick = p => {
     setNote('')
     if (day) { edit(d => ({ ...d, day_photos: { ...d.day_photos, [day]: slim(p) } })); return }
-    if (at >= 0) {
-      // Choosing a photo already on this page swaps the two.
-      const other = page.photos.findIndex((x, i) => i !== at && x?.id === p.id)
-      editPage(pg => ({ photos: pg.photos.map((x, i) => i === at ? (other >= 0 ? pg.photos[other] : slim(p)) : i === other ? pg.photos[at] : x) }))
-      return
-    }
+    if (empty >= 0) { editPage(pg => ({ photos: pg.photos.map((x, i) => i === empty ? slim(p) : x) })); return }
     if (page.photos.some(x => x?.id === p.id)) { setNote(s.alreadyHere); return }
     if (page.photos.length >= 6) { setNote(s.pageFull); return }
-    relay([...page.photos.filter(Boolean), slim(p)])
+    editPage(relay(draft, index, [...page.photos.filter(Boolean), slim(p)]))
   }
   const add = async e => {
     const album = e.target.value
@@ -230,17 +235,9 @@ function PhotosTab({ s, draft, index, page, edit, editPage, selected, setSelecte
     } catch { setError(s.makeError) } finally { setBusy(false) }
   }
   return <>
-    {photo ? <div className="picked">
-      <img src={thumb(photo.id)} alt=""/>
-      <div><label>{s.zoom}<input type="range" min={1} max={3} step={.02} value={photo.zoom} onChange={e => setPhoto(at, { zoom: Number(e.target.value) }, 'zoom')}/></label>
-        <p>{s.photoHelp}</p>
-        <div className="row"><button className="btn btn-sm" onClick={() => setSelected(null)}>{s.done}</button>
-          {page.photos.length > 1 && <button className="btn btn-sm btn-ghost" onClick={() => { relay(page.photos.filter((x, i) => x && i !== at)); setSelected(null) }}>{s.removePhoto}</button>}</div></div>
-    </div> : <p className="tip">{day ? s.pickForDay : s.photosTip}</p>}
+    <p className="tip">{day ? s.pickForDay : s.photosTip}</p>
     {note && <p role="status" className="tip strong">{note}</p>}
-    <div className="photo-grid">{pool.slice(0, limit).map(p => <button key={p.id} aria-label={[p.place, p.date.slice(0, 10)].filter(Boolean).join(', ') || s.photo} aria-pressed={photo?.id === p.id || (day && draft.day_photos[day]?.id === p.id) || false} className={used.has(p.id) ? 'used' : ''} onClick={() => pick(p)}>
-      <img src={thumb(p.id)} alt="" loading="lazy"/>{used.has(p.id) && <i><Icon name="check" size={13}/></i>}</button>)}</div>
-    {pool.length > limit && <button className="btn" onClick={() => setLimit(v => v + 60)}>{s.more}</button>}
+    <PhotoGrid s={s} draft={draft} index={index} current={day ? draft.day_photos[day]?.id : ''} onPick={pick}/>
     <label className="field">{s.addAlbum}<select disabled={busy} defaultValue="" onChange={add}><option value="">{busy ? s.making : s.chooseAlbum}</option>{albums.map(a => <option key={a.id} value={a.id}>{a.albumName}</option>)}</select></label>
     <button className="btn" onClick={() => { if (window.confirm(s.redesignConfirm)) { edit(d => autoDesign(d)); setSelected(null) } }}><Icon name="design"/>{s.redesign}</button>
   </>
@@ -297,7 +294,17 @@ function DatesTab({ s, lang, draft, index, edit, selected, setSelected, setTab, 
   const rows = [...new Set([...Object.keys(draft.events), ...Object.keys(draft.day_photos)])].filter(k => k.startsWith(prefix)).sort()
   const label = (key, value) => edit(d => { const events = { ...d.events }; if (value.trim()) events[key] = value; else delete events[key]; return { ...d, events } }, 'event' + key)
   const noPhoto = key => edit(d => { const day_photos = { ...d.day_photos }; delete day_photos[key]; return { ...d, day_photos } })
+  const [people, setPeople] = useState([]), [adding, setAdding] = useState(false)
+  useEffect(() => { axios.get('/api/people').then(r => setPeople(r.data.people)).catch(() => {}) }, [])
+  const missing = useMemo(() => missingBirthdays(draft, people), [draft.events, draft.year, draft.language, people])
+  const addAll = async () => {
+    const wanted = people.filter(p => missing.some(m => m.person === p.id))
+    setAdding(true)
+    const photos = await axios.post('/api/birthday-photos', { people: wanted.slice(0, 60).map(p => p.id) }).then(r => r.data).catch(() => ({}))
+    edit(d => addBirthdays(d, wanted, photos)); setAdding(false)
+  }
   return <>
+    {missing.length > 0 && <button className="btn btn-primary" disabled={adding} onClick={addAll}>{adding && <span className="spinner"/>}{s.addBirthdays(missing.length)}</button>}
     <ImportDates year={draft.year} language={draft.language} events={draft.events} onApply={(events, message) => { edit({ events }); setStatus(message) }}/>
     {date ? <div className="stack">
       <DayText key={date} title={show(date)} hint={s.dayHint} value={draft.events[date] || ''} onChange={value => label(date, value)}/>

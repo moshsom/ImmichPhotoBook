@@ -129,7 +129,81 @@ async def get_album_detail(album_id: str) -> dict:
             params={"withoutAssets": "false"},
         )
         r.raise_for_status()
-        return r.json()
+        album = r.json()
+    # Immich 3 and later describe an album without listing its photos.
+    if not album.get("assets") and album.get("assetCount"):
+        album["assets"] = await find_assets(album_id=album_id, limit=20000)
+    return album
+
+
+async def find_assets(person_id: str | None = None, album_id: str | None = None,
+                      after: str | None = None, before: str | None = None, limit: int = 1000) -> list[dict]:
+    """Photos of a person, in an album, or from a period (UTC). Newest first, read a page at a time."""
+    if DEMO_MODE:
+        import demo_data as _dd
+        source = _dd.DEMO_ALBUM_DETAILS[album_id]["assets"] if album_id else _dd.ALL_ASSETS
+        rows = [a for a in source if (not person_id or any(p["id"] == person_id for p in a["people"]))
+                and (not after or a["fileCreatedAt"] >= after) and (not before or a["fileCreatedAt"] <= before)]
+        return sorted(rows, key=lambda a: a["fileCreatedAt"], reverse=True)[:limit]
+    query = {"type": "IMAGE", "withExif": True, "size": min(1000, limit)}
+    if person_id:
+        query["personIds"] = [person_id]
+    if album_id:
+        query["albumIds"] = [album_id]
+    if after:
+        query["takenAfter"] = after
+    if before:
+        query["takenBefore"] = before
+    found, page = [], 1
+    async with _make_client(60.0) as client:
+        while len(found) < limit:
+            r = await client.post(f"{get_base_url()}/search/metadata", headers=get_headers(), json={**query, "page": page})
+            r.raise_for_status()
+            result = r.json().get("assets") or {}
+            items = result.get("items") or []
+            found += items
+            following = result.get("nextPage")
+            if not items or not following or int(following) <= page:
+                break
+            page = int(following)
+    return found[:limit]
+
+
+async def get_people() -> list[dict]:
+    if DEMO_MODE:
+        import demo_data as _dd
+        return _dd.DEMO_PEOPLE
+    found, page = [], 1
+    async with _make_client(30.0) as client:
+        while page <= 20:
+            r = await client.get(f"{get_base_url()}/people", headers=get_headers(),
+                                 params={"page": page, "size": 500, "withHidden": "false"})
+            r.raise_for_status()
+            result = r.json()
+            found += result.get("people") or []
+            if not result.get("hasNextPage") or not result.get("people"):
+                break
+            page += 1
+    return found
+
+
+async def get_person_thumbnail(person_id: str) -> bytes:
+    if DEMO_MODE:
+        import io
+        import demo_data as _dd
+        from PIL import Image
+        asset, face = _dd.DEMO_PORTRAITS[person_id]
+        with Image.open(io.BytesIO(await _demo_fetch_image(asset["id"]))) as image:
+            k = image.width / face["imageWidth"]
+            box = [face[key] * k for key in ("boundingBoxX1", "boundingBoxY1", "boundingBoxX2", "boundingBoxY2")]
+            side = min(box[2] - box[0], box[3] - box[1])
+            out = io.BytesIO()
+            image.convert("RGB").crop((int(box[0]), int(box[1]), int(box[0] + side), int(box[1] + side))).resize((250, 250)).save(out, "JPEG")
+            return out.getvalue()
+    async with _make_client(30.0) as client:
+        r = await client.get(f"{get_base_url()}/people/{person_id}/thumbnail", headers={**get_headers(), "Accept": "image/jpeg"})
+        r.raise_for_status()
+        return r.content
 
 async def get_asset_thumbnail(asset_id: str, size: str = "thumbnail") -> bytes:
     if DEMO_MODE:
@@ -310,6 +384,12 @@ async def enrich_assets(assets: list[dict], fields: list[str] = None) -> list[di
                               "localDateTime", "fileCreatedAt", "exifInfo"]:
                     if detail.get(field) is not None:
                         enriched[idx] = {**enriched[idx], field: detail[field]}
+                # Immich 3 and later list the people in a photo but give their positions separately.
+                people = detail.get("people") or []
+                if "faces" in requested and people and not detail.get("faces") and not any(p.get("faces") for p in people):
+                    r = await client.get(f"{get_base_url()}/faces", headers=get_headers(), params={"id": asset["id"]})
+                    if r.status_code == 200:
+                        enriched[idx] = {**enriched[idx], "faces": r.json()}
             except Exception:
                 pass
 

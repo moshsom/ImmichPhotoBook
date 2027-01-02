@@ -1,7 +1,8 @@
 import io, json, os, re, uuid, asyncio, logging, time, secrets, zipfile
 from collections import defaultdict
 from pathlib import Path
-from typing import Any
+from datetime import date
+from typing import Annotated, Any
 from fastapi import FastAPI, HTTPException, Request, Depends
 from fastapi.responses import JSONResponse
 from fastapi.responses import Response, FileResponse
@@ -17,6 +18,7 @@ from ai_vision import VisualPlanRequest
 from vision_jobs import VisionJobs
 from ai_designer import DesignRequest, LookRequest, plan_design, plan_look
 from album_generator import _get_all_faces
+import people as people_store
 
 import config_loader
 import source_router as ic
@@ -74,6 +76,11 @@ async def require_auth(req: Request):
 def rl_export(req: Request):
     if not _check_bucket(f"exp:{_ip(req)}", 4, 4/60):
         raise HTTPException(429, "Troppe richieste export. Riprova tra qualche minuto.")
+
+def rl_browse(req: Request):
+    """Lookups that follow a tap. Kept apart so that looking around never blocks making something."""
+    if not _check_bucket(f"look:{_ip(req)}", 60, 2):
+        raise HTTPException(429, "Too many requests. Try again in a moment.")
 
 def rl_generate(req: Request):
     if not _check_bucket(f"gen:{_ip(req)}", 10, 10/60):
@@ -525,7 +532,7 @@ async def generate_layout_new(req: GenerateRequest, _rl: None = Depends(rl_gener
     profile["id"] = req.profile_id
 
     assets = sorted(
-        [a for a in album.get("assets", []) if a.get("type","IMAGE").upper() != "VIDEO"],
+        people_store.without_never([a for a in album.get("assets", []) if a.get("type","IMAGE").upper() != "VIDEO"]),
         key=lambda a: a.get("localDateTime", "")
     )
 
@@ -1464,6 +1471,126 @@ async def print_font(name: str):
         raise HTTPException(404, "Font not found")
     return FileResponse(str(path), media_type="font/ttf", headers={"Cache-Control": "private, max-age=604800"})
 
+# ─── PEOPLE ───────────────────────────────────────────────────────────────────
+
+PersonID = Annotated[str, Field(pattern=people_store.ID.pattern)]
+Day = Annotated[str, Field(pattern=r"^\d{4}-\d{2}-\d{2}$")]
+
+def _valid_day(value):
+    try:
+        return str(date.fromisoformat(value)) if value else None
+    except ValueError:
+        raise HTTPException(422, "Invalid date")
+
+@app.get("/api/people")
+async def list_people():
+    """Named people with their birthdays. An empty list is normal; reason says when access is missing."""
+    try:
+        return {"people": people_store.tidy_people(await ic.get_people()), "reason": ""}
+    except Exception as e:
+        denied = getattr(getattr(e, "response", None), "status_code", 0) in (401, 403)
+        logger.warning("Could not read people: %s", type(e).__name__)
+        return {"people": [], "reason": "permission" if denied else "unavailable"}
+
+@app.get("/api/people/{person_id}/thumb")
+async def person_thumb(person_id: str):
+    if not people_store.ID.match(person_id):
+        raise HTTPException(404, "Person not found")
+    try:
+        return Response(await ic.get_person_thumbnail(person_id), media_type="image/jpeg", headers={"Cache-Control": "private, max-age=3600"})
+    except Exception:
+        raise HTTPException(404, "Person not found")
+
+class PeopleAlbumRequest(BaseModel):
+    people: list[PersonID] = Field(min_length=1, max_length=12)
+    name: str = Field(min_length=1, max_length=200)
+    first: Day | None = None
+    last: Day | None = None
+
+@app.post("/api/people-album")
+async def people_album(req: PeopleAlbumRequest, _rl: None = Depends(rl_browse)):
+    """The photos of some people, from a period, as an album the rest of the app can read."""
+    first, last = _valid_day(req.first), _valid_day(req.last)
+    after, before = people_store.search_window(first, last)
+    people = list(dict.fromkeys(req.people))
+    try:
+        found = await asyncio.gather(*[ic.find_assets(person_id=p, after=after, before=before, limit=5000) for p in people])
+    except Exception as e:
+        logger.exception("Could not search photos of people")
+        raise HTTPException(502, "Could not read the photos") from e
+    never = people_store.never_used()
+    assets = people_store.gather([people_store.usable(rows, first, last, never) for rows in found], shortlist)
+    if not assets:
+        raise HTTPException(422, "No photos of these people")
+    return people_store.save_album(req.name.strip() or "People", people, assets)
+
+class BirthdayPhotosRequest(BaseModel):
+    people: list[PersonID] = Field(min_length=1, max_length=60)
+
+@app.post("/api/birthday-photos")
+async def birthday_photos(req: BirthdayPhotosRequest, _rl: None = Depends(rl_browse)):
+    """One good close-up for each person. People without one are left out."""
+    never, gate = people_store.never_used(), asyncio.Semaphore(3)
+
+    async def best(person):
+        async with gate:
+            try:
+                recent = people_store.usable(await ic.find_assets(person_id=person, limit=200), never=never)
+                recent = [a for a in recent if a.get("isFavorite")][:6] + [a for a in recent if not a.get("isFavorite")]
+                assets = await ic.enrich_assets(recent[:16], fields=["people", "faces"])
+                thumbs = await ic.fetch_assets_bulk([a["id"] for a in assets], hires=False, max_concurrent=8)
+                rows = (await asyncio.to_thread(rank, assets, thumbs, _get_all_faces))["photos"]
+            except Exception as e:
+                logger.warning("No birthday photo: %s", type(e).__name__)
+                return person, None
+            by_id = {a["id"]: a for a in assets}
+            options = [o for o in (people_store.portrait(by_id[r["id"]], r, _get_all_faces, person) for r in rows) if o]
+            top = max(options, key=lambda o: o["_rank"], default=None)
+            return person, {k: v for k, v in top.items() if k != "_rank"} if top else None
+
+    return {person: photo for person, photo in await asyncio.gather(*[best(p) for p in dict.fromkeys(req.people)]) if photo}
+
+class NearRequest(BaseModel):
+    id: PersonID
+    date: Day
+    people: list[PersonID] = Field(default_factory=list, max_length=30)
+
+@app.post("/api/photo-near")
+async def photos_near(req: NearRequest, _rl: None = Depends(rl_browse)):
+    """Other photos from the same day, near-copies included: often the same moment with a better smile."""
+    day = _valid_day(req.date)
+    after, before = people_store.search_window(day, day)
+    try:
+        found = people_store.usable(await ic.find_assets(after=after, before=before, limit=1000), day, day, people_store.never_used())
+    except Exception as e:
+        logger.warning("Could not search the same day: %s", type(e).__name__)
+        return {"photos": []}
+    found.sort(key=lambda a: a.get("localDateTime") or "")
+    here = next((i for i, a in enumerate(found) if a["id"] == req.id), None)
+    # The shots taken just before and after come first.
+    near = sorted(range(len(found)), key=lambda i: abs(i - here) if here is not None else i)
+    assets = shortlist([found[i] for i in near if found[i]["id"] != req.id][:18])
+    if not assets:
+        return {"photos": []}
+    assets = await ic.enrich_assets(assets, fields=["people", "faces"])
+    thumbs = await ic.fetch_assets_bulk([a["id"] for a in assets], hires=False, max_concurrent=8)
+    faces = lambda a: _get_all_faces(people_store.only_people(a, req.people))
+    return {"photos": (await asyncio.to_thread(rank, assets, thumbs, faces, True))["photos"]}
+
+@app.get("/api/never-use")
+async def list_never_use():
+    return {"ids": people_store.never_used()}
+
+class NeverUseRequest(BaseModel):
+    id: PersonID
+    never: bool
+
+@app.post("/api/never-use")
+async def change_never_use(req: NeverUseRequest):
+    """Kept by this app only. The photo stays in the library exactly as it is."""
+    people_store.set_never(req.id, req.never)
+    return {"ok": True}
+
 class PhotoPickRequest(BaseModel):
     album_ids: list[str] = Field(min_length=1, max_length=30)
 
@@ -1475,12 +1602,15 @@ async def pick_photos(req: PhotoPickRequest, _rl: None = Depends(rl_generate)):
     except Exception as e:
         logger.exception("Photo pick could not read the albums")
         raise HTTPException(502, "Could not read the albums") from e
-    assets = shortlist([a for album in albums for a in album.get("assets", [])])
+    people = {p for album in albums for p in album.get("people_ids", [])}
+    assets = shortlist(people_store.without_never([a for album in albums for a in album.get("assets", [])]))
     if not assets:
         raise HTTPException(422, "No photos in these albums")
     assets = await ic.enrich_assets(assets, fields=["people", "faces"])
+    for a in assets:
+        a["_together"] = len(people & {p.get("id") for p in a.get("people") or []}) > 1
     thumbs = await ic.fetch_assets_bulk([a["id"] for a in assets], hires=False, max_concurrent=8)
-    result = await asyncio.to_thread(rank, assets, thumbs, _get_all_faces)
+    result = await asyncio.to_thread(rank, assets, thumbs, lambda a: _get_all_faces(people_store.only_people(a, people)))
     if not result["photos"]:
         raise HTTPException(502, "Could not load the photos")
     return result

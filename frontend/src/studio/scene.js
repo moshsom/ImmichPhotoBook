@@ -250,21 +250,26 @@ function drawDays(ctx, box) {
   cells.slice(0, rows * 7).forEach((day, i) => {
     if (!day) return
     const x = box.x + i % 7 * cw, y = top + Math.floor(i / 7) * ch, date = eventKey(draft.year, month, day)
-    const label = printable(draft.events[date]), photo = draft.day_photos?.[date], g = 1.6 * unit, r = style === 'soft' ? 5 * unit : 0
+    const label = printable(draft.events[date]), picture = draft.day_photos?.[date], round = picture?.round && picture, photo = round ? null : picture, g = 1.6 * unit, r = style === 'soft' ? 5 * unit : 0
     ctx.days.push({ date, day, x, y, w: cw, h: ch })
     if (style === 'soft' || label) ctx.nodes.push({ t: 'rect', x: x + g, y: y + g, w: cw - 2 * g, h: ch - 2 * g, r, fill: mix(look.paper, look.accent, label ? .24 : .07) })
-    if (photo) ctx.nodes.push({ t: 'photo', x: x + g, y: y + g, w: cw - 2 * g, h: ch - 2 * g, r, id: photo.id, ar: photo.ar, fx: photo.fx, fy: photo.fy, zoom: 1, fill: ctx.colors.c })
+    if (round) {
+      // A person's face beside the number, the name underneath.
+      const d = Math.min((ch - 2 * g) * (label ? .6 : .84), cw * .5)
+      ctx.nodes.push({ t: 'photo', x: x + cw - g - 2.5 * unit - d, y: y + g + 2 * unit, w: d, h: d, r: d / 2, id: round.id, ar: round.ar, fx: round.fx, fy: round.fy, zoom: round.zoom || 1, fill: ctx.colors.c })
+    }
+    if (photo) ctx.nodes.push({ t: 'photo', x: x + g, y: y + g, w: cw - 2 * g, h: ch - 2 * g, r, id: photo.id, ar: photo.ar, fx: photo.fx, fy: photo.fy, zoom: photo.zoom || 1, fill: ctx.colors.c })
     const pad = 4 * unit, ny = y + pad + number * .8
     if (photo) ctx.nodes.push({ t: 'rect', x: x + g, y: y + g, w: measure(String(day), 'bodybold', number) + pad * 1.6, h: number * 1.25, r: Math.min(r, 3 * unit), fill: look.paper })
     text(ctx, String(day), x + pad, ny, number, label || photo ? 'bodybold' : 'body', label && !photo ? readable(look.ink, mix(look.paper, look.accent, .24), 4.5) : look.ink)
     if (!label) return
-    const width = cw - 2 * pad, space = photo ? ch * .42 : ch - number - pad * 1.9, names = 'body'
+    const width = cw - 2 * pad, space = round ? (ch - 2 * g) * .4 - 3.5 * unit : photo ? ch * .42 : ch - number - pad * 1.9, names = 'body'
     let size = Math.min(8.4 * unit, space / 1.2), lines
     for (;; size -= .3) { lines = wrap(label, width, names, size, measure); if (lines.length * size * 1.12 <= space || size <= 5) break }
     const fits = Math.max(1, Math.floor(space / (size * 1.12)))
     if (lines.length > fits) { ctx.warnings.push(date); lines = lines.slice(0, fits); lines[fits - 1] = lines[fits - 1].slice(0, -1).trimEnd() + '…' }
     const block = lines.length * size * 1.12
-    const start = photo ? y + ch - g - block - 1.5 * unit : ny + size * .55
+    const start = photo || round ? y + ch - g - block - 1.5 * unit : ny + size * .55
     const ink = readable(look.ink, mix(look.paper, look.accent, .24), 4.5)
     if (photo) ctx.nodes.push({ t: 'rect', x: x + g, y: start - 1.5 * unit, w: cw - 2 * g, h: block + 3 * unit, fill: look.paper, opacity: .92 })
     lines.forEach((line, k) => text(ctx, line, x + pad, start + size * (.86 + k * 1.12), size, names, photo ? look.ink : ink))

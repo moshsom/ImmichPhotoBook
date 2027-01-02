@@ -12,7 +12,7 @@ const time = p => p.date ? Date.parse(p.date) || 0 : 0
 
 export function newDraft(kind, values = {}) {
   const draft = { version: 2, kind, name: '', title: '', subtitle: '', message: '', signature: '', year: new Date().getFullYear() + 1, week_start: 'sunday', language: 'en',
-    palette: [], size: { calendar: 'letter-tall', card: '5x7', print: '11x14' }[kind], look: LOOKS[kind === 'calendar' ? 1 : 0], events: {}, day_photos: {}, pool: [], pages: [], ...values }
+    palette: [], size: { calendar: 'letter-tall', card: '5x7', print: '11x14' }[kind], look: LOOKS[kind === 'calendar' ? 1 : 0], events: {}, day_photos: {}, pool: [], hidden: [], people: [], pages: [], ...values }
   return { ...draft, look: normalizeLook(draft.look), pages: draft.pages.length ? draft.pages : Array.from({ length: pageCount(draft) }, () => ({ arrange: 'inset', template: 0, photos: [], extras: [] })) }
 }
 
@@ -34,6 +34,13 @@ export function layOut(draft, index, photos, { avoid = [], arrangeAs = 'inset' }
     return { arrange: arrangeAs, template, photos: order, cost: cost + (avoid.includes(count + ':' + template) ? .22 : 0) }
   })
   return options.sort((a, b) => a.cost - b.cost)[0]
+}
+
+/** The page with these photos instead, in an arrangement that fits their number. */
+export function relay(draft, index, photos) {
+  const now = draft.pages[index].arrange, arrangeAs = (now === 'full' && photos.length > 1) || (now === 'snaps' && photos.length === 1) ? 'inset' : now
+  const { cost, ...rest } = layOut(draft, index, photos, { arrangeAs })
+  return rest
 }
 
 /** Which photos go on which month: photos taken that month first, then the best of the rest. */
@@ -87,6 +94,25 @@ const unusedFor = (draft, index) => {
   const free = draft.pool.filter(p => !used.has(p.id)), others = draft.pool.filter(p => used.has(p.id) && !here.includes(p.id))
   const close = p => (draft.kind === 'calendar' && index && monthOf(p) === index - 1 ? 1 : 0) + (p.score || 0)
   return [...free.sort((a, b) => close(b) - close(a)), ...others.sort((a, b) => close(b) - close(a))]
+}
+/** Good replacements for one photo: same day or month first, then unused, strong and of a similar shape. */
+export function alternativesFor(draft, index, photo, limit = 6) {
+  const used = new Set(draft.pages.flatMap(p => p.photos.map(x => x?.id))), here = new Set(draft.pages[index].photos.map(p => p?.id))
+  const about = photo?.date ? photo : draft.pool.find(p => p.id === photo?.id), month = draft.kind === 'calendar' && index ? index - 1 : about ? monthOf(about) : -1
+  const value = p => (p.score || 0) + (about?.date && p.date?.slice(0, 10) === about.date.slice(0, 10) ? .5 : 0) + (month >= 0 && monthOf(p) === month ? .5 : 0)
+    + (used.has(p.id) ? 0 : .4) - Math.min(.3, Math.abs(Math.log((p.ar || 1.5) / (photo?.ar || 1.5))) * .3)
+  return draft.pool.filter(p => !here.has(p.id) && p.id !== photo?.id).map(p => ({ p, v: value(p) })).sort((a, b) => b.v - a.v).slice(0, limit).map(x => x.p)
+}
+/** Puts a photo aside: another takes its place on every page and it is not offered again. */
+export function neverUse(draft, id) {
+  let next = { ...draft, pool: draft.pool.filter(p => p.id !== id), hidden: [...draft.hidden.filter(x => x !== id), id].slice(-2000), day_photos: Object.fromEntries(Object.entries(draft.day_photos).filter(([, p]) => p.id !== id)) }
+  draft.pages.forEach((page, index) => page.photos.forEach((photo, slot) => {
+    if (photo?.id !== id) return
+    const [other] = alternativesFor(next, index, { ...photo, date: draft.pool.find(p => p.id === id)?.date }, 1)
+    const photos = next.pages[index].photos.map((x, i) => i === slot ? other ? slim(other) : null : x)
+    next = { ...next, pages: next.pages.map((p, i) => i === index ? { ...p, photos } : p) }
+  }))
+  return next
 }
 /** The same page with another number of photos: keeps the current ones, adds from the album. */
 export function withCount(draft, index, count) {
