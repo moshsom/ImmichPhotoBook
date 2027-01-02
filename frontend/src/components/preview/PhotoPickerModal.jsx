@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { isPhone } from '../../utils/phone'
 import { useT } from '../../i18n.jsx'
 
 // ── Photo picker modal ────────────────────────────────────────────────────────
@@ -32,7 +33,7 @@ export default function PhotoPickerModal({ assets, allAlbumAssets, albumIdx, alb
             </button>
           </div>
         )}
-        <input className="form-input" placeholder={tp.pickerSearch} style={{marginBottom:10}} value={filter} onChange={e=>setFilter(e.target.value)} autoFocus/>
+        <input className="form-input" placeholder={tp.pickerSearch} style={{marginBottom:10}} value={filter} onChange={e=>setFilter(e.target.value)} autoFocus={!isPhone()}/>
         <div style={{overflowY:'auto',flex:1}}>
           <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(110px,1fr))',gap:8}}>
             {filtered.map(asset=>{

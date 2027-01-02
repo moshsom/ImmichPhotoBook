@@ -7,6 +7,7 @@
  */
 
 import { useState, useRef } from 'react'
+import { usePhone } from '../utils/phone'
 import { useT } from '../i18n.jsx'
 import { createPortal } from 'react-dom'
 import DividerEditor, { DividerCanvas, migrateDividerStyle } from './DividerEditor'
@@ -262,7 +263,8 @@ export default function CoverEditorModal({
 
   const updateElement = (key, val) => setLocal(prev => ({ ...prev, [key]: val }))
 
-  const canvasWidth = size.w ? Math.max(200, Math.round(size.w - 520)) : 800
+  const phone = usePhone()
+  const canvasWidth = phone ? Math.min(560, window.innerWidth - 32) : size.w ? Math.max(200, Math.round(size.w - 520)) : 800
 
   const beginResize = (e, edge) => {
     e.preventDefault(); e.stopPropagation()
@@ -277,9 +279,9 @@ export default function CoverEditorModal({
         h: (edge==='s'||edge==='se') ? Math.max(400, d.ih+dy) : s.h,
       }))
     }
-    const onUp = () => { resizeDragRef.current=null; document.removeEventListener('mousemove',onMove); document.removeEventListener('mouseup',onUp) }
-    document.addEventListener('mousemove', onMove)
-    document.addEventListener('mouseup', onUp)
+    const onUp = () => { resizeDragRef.current=null; document.removeEventListener('pointermove',onMove); document.removeEventListener('pointerup',onUp); document.removeEventListener('pointercancel', onUp) }
+    document.addEventListener('pointermove', onMove)
+    document.addEventListener('pointerup', onUp); document.addEventListener('pointercancel', onUp)
   }
 
   const currentTabKey = TABS[tab].key
@@ -293,7 +295,7 @@ export default function CoverEditorModal({
     <>
       <div style={{ position:'fixed', inset:0, background:'var(--scrim)', zIndex:9200 }}
         onClick={onClose} onWheel={e => e.stopPropagation()}/>
-      <div ref={modalRef}
+      <div ref={modalRef} className="full-modal" role="dialog" aria-modal="true" aria-label={ce.title}
         style={{
           position:'fixed', top:'2%', left:'50%', transform:'translateX(-50%)',
           width:  size.w ? size.w : 'min(1800px, 97vw)',
@@ -312,7 +314,7 @@ export default function CoverEditorModal({
             {ce.title}
           </h3>
           {/* Tab bar */}
-          <div style={{ display:'flex', gap:2, background:'var(--bg3)', borderRadius:7, padding:3, border:'1px solid var(--border)' }}>
+          <div className="full-modal-tabs" style={{ display:'flex', gap:2, background:'var(--bg3)', borderRadius:7, padding:3, border:'1px solid var(--border)' }}>
             {TABS.map((t, i) => (
               <button key={t.key} onClick={() => setTab(i)}
                 style={{
@@ -361,13 +363,15 @@ export default function CoverEditorModal({
         </div>
 
         {/* Resize handles */}
-        <div onMouseDown={e => beginResize(e,'e')}
+        {!phone && <>
+        <div onPointerDown={e => beginResize(e,'e')}
           style={{ position:'absolute', right:0, top:'15%', width:5, height:'70%', cursor:'ew-resize', zIndex:10 }}/>
-        <div onMouseDown={e => beginResize(e,'s')}
+        <div onPointerDown={e => beginResize(e,'s')}
           style={{ position:'absolute', bottom:0, left:'15%', height:5, width:'70%', cursor:'ns-resize', zIndex:10 }}/>
-        <div onMouseDown={e => beginResize(e,'se')}
+        <div onPointerDown={e => beginResize(e,'se')}
           style={{ position:'absolute', right:0, bottom:0, width:18, height:18, cursor:'se-resize', zIndex:11,
             background:'linear-gradient(135deg, transparent 50%, rgba(255,255,255,0.15) 50%)', borderRadius:'0 0 12px 0' }}/>
+        </>}
       </div>
     </>,
     document.body

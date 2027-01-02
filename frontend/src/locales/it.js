@@ -740,7 +740,7 @@ export default {
     coverSeconda:         'Seconda di copertina',
     coverTerza:           'Terza di copertina',
     coverSpineEstimated:  (mm) => `dorso stimato ${mm} mm`,
-    coverClickToEdit:     'Clicca sulla pagina per modificare',
+    coverClickToEdit:     'Tocca o clicca la pagina per modificarla',
     singlePageTitle:      'Pagina singola',
     spreadTitle:          'Doppia pagina',
 
@@ -1263,6 +1263,13 @@ export default {
   },
 
   // ── Studio shell and guided flow ────────────────────────────────────────────
+  mobile: {
+    home: 'Home', more: 'Altro', done: 'Fatto', style: 'Stile', page: 'Questa pagina', book: 'Libro',
+    swap: 'Scambia con un’altra foto', swapHint: 'Tocca la foto con cui scambiarla.', cancel: 'Annulla', move: 'Sposta e ingrandisci', change: 'Cambia foto',
+    removeBadge: 'Nascondi luogo e data', resize: 'Ridimensiona foto', resizeDone: 'Fine', earlier: 'Sposta pagina prima', later: 'Sposta pagina dopo', addPage: 'Aggiungi una pagina dopo questa', removePage: 'Elimina questa pagina',
+    photos: 'Vedi tutte le foto', rearrange: 'Ridisponi le foto', saveCopy: 'Salva progetto', open: 'Apri un progetto salvato', lock: 'Blocca questo stile', unlock: 'Sblocca questo stile',
+    cropHint: 'Trascina la foto per spostarla. Pizzica o usa il cursore per ingrandire.', reset: 'Ripristina', text: 'Testo della didascalia', removeText: 'Rimuovi didascalia', coverHint: 'Trascina per spostare. Tocca un elemento per modificarlo.',
+  },
   shell: {
     cards: 'Biglietti', prints: 'Stampe',
     books: 'Fotolibri', calendars: 'Calendari', editor: 'Apri bozza', formats: 'Formati di stampa', settings: 'Impostazioni',

@@ -2,6 +2,8 @@ import { useState, useEffect, useRef, useCallback } from 'react'
 import { createPortal } from 'react-dom'
 import axios from 'axios'
 import { getPageDims, slotRect, isMismatch, marginsForPage } from '../../utils/pageGeometry'
+import { usePhone } from '../../utils/phone'
+import ActionSheet from '../ActionSheet'
 import { useT } from '../../i18n.jsx'
 import SlotDividers from './SlotDividers'
 import PhotoSlot from './PhotoSlot'
@@ -53,6 +55,9 @@ export default function EditablePage({ page, pageIdx, profile, allPageTypes,
                         dividerMapUrl, assets, assetById={}, onSaveCustomLayout,
                         onRemovePermanently }) {
   const t = useT(); const tp = t.preview
+  const phone = usePhone()
+  const [swapFrom,setSwapFrom]=useState(null)   // phone: this photo is waiting for the one to trade places with
+  const [resizing,setResizing]=useState(false)  // phone: show the frame handles
   const [pw,ph]=getPageDims(profile)
   const containerRef = useRef(null)
   const [containerW, setContainerW] = useState(maxW)
@@ -96,6 +101,17 @@ export default function EditablePage({ page, pageIdx, profile, allPageTypes,
   }
   useEffect(()=>{setFrameMode(false);setFrameIndex(0);setFrameDraft(null)},[pageIdx])
 
+  // Phone: one tap on anything opens what can be done with it.
+  const tapSlot=(e,slotIdx)=>{
+    e.stopPropagation()
+    if(frameMode||editPhotoSlot===slotIdx||editMapSlot===slotIdx) return
+    if(swapFrom!==null){ swapItems(swapFrom,slotIdx); setSwapFrom(null); return }
+    const item=page.items[slotIdx].item
+    setEditPhotoSlot(null);setEditMapSlot(null)
+    if(item?.type==='caption'){ setEditCaptionIdx(slotIdx); return }
+    const [title,items]=slotActions(slotIdx)
+    setSlotMenu({title,items,slotIdx})
+  }
   const openSlotMenu=(e, title, items)=>{
     e.stopPropagation()
     const rect=e.currentTarget.closest('[data-slot-anchor]')?.getBoundingClientRect()
@@ -104,15 +120,15 @@ export default function EditablePage({ page, pageIdx, profile, allPageTypes,
   }
 
   // Reset edit quando cambia pagina
-  useEffect(()=>{setEditPhotoSlot(null);setEditCaptionIdx(null);setCaptionToolbarMore(false);setShowSymbols(false);setSlotMenu(null)},[pageIdx])
+  useEffect(()=>{setEditPhotoSlot(null);setEditCaptionIdx(null);setCaptionToolbarMore(false);setShowSymbols(false);setSlotMenu(null);setEditMapSlot(null);setSwapFrom(null);setResizing(false)},[pageIdx])
 
   useEffect(()=>{
-    if(!slotMenu) return
+    if(!slotMenu||phone) return
     const close=e=>{ if(!e.target.closest?.('[data-slot-menu]')) setSlotMenu(null) }
     const esc=e=>{ if(e.key==='Escape') setSlotMenu(null) }
-    setTimeout(()=>{ window.addEventListener('mousedown',close); window.addEventListener('keydown',esc) },0)
-    return ()=>{ window.removeEventListener('mousedown',close); window.removeEventListener('keydown',esc) }
-  },[slotMenu])
+    setTimeout(()=>{ window.addEventListener('pointerdown',close); window.addEventListener('keydown',esc) },0)
+    return ()=>{ window.removeEventListener('pointerdown',close); window.removeEventListener('keydown',esc) }
+  },[slotMenu,phone])
 
   // Quando si apre una caption: imposta syncToImmich in base a for_asset_id
   useEffect(()=>{
@@ -201,6 +217,40 @@ export default function EditablePage({ page, pageIdx, profile, allPageTypes,
         description: id.item.text,
       })
     } catch(e) { console.warn('Immich sync failed', e) }
+  }
+
+  // What can be done with the thing in a slot: [title, actions]. Labels starting with a symbol lose it in the menu.
+  const slotActions=slotIdx=>{
+    const item=page.items[slotIdx].item
+    if(!item){
+      const canRemove=page.items.length>1
+      return [tp.slotMenuEmpty, [
+                      {label:tp.choosePhoto, action:()=>{ onOpenPicker(pageIdx,slotIdx); setSlotMenu(null) }},
+                      {label:tp.addCaptionBtn, action:()=>{ onAddCaption(pageIdx,slotIdx); setSlotMenu(null) }},
+                      {label:tp.slotAddMap,  action:()=>{ onAddMap?.(pageIdx,slotIdx); setSlotMenu(null) }},
+                      ...(canRemove?[{label:tp.removeSlot, action:()=>{ removeSlot(slotIdx); setSlotMenu(null) }, danger:true}]:[]),
+      ]]
+    }
+    if(item.type==='map') return [tp.slotMenuMap, [
+                    {label:tp.mapReposition, action:()=>{ setEditMapSlot(slotIdx); setSlotMenu(null) }},
+                    {label:tp.mapRegenerate, action:()=>{ onAddMap?.(pageIdx,slotIdx); setSlotMenu(null) }},
+                    {label:tp.mapRemove, action:()=>{ removeItem(slotIdx); setSlotMenu(null) }, danger:true},
+    ]]
+    if(item.type==='caption') return [tp.slotMenuCaption, [
+                        {label:tp.editCaption, action:()=>{ setEditCaptionIdx(slotIdx); setSlotMenu(null) }},
+                        {label:tp.captionRemove, action:()=>{ removeItem(slotIdx); setSlotMenu(null) }, danger:true},
+    ]]
+    const mismatch=isMismatch(photoAspects[item.asset_id],page.items[slotIdx].slot)
+    const hasBadgeData=!!(item._badge_date||item._badge_location)
+    return [tp.slotMenuPhoto, [
+                    {id:'move', label: mismatch ? tp.repositionMismatch : tp.reposition, action:()=>{ setEditPhotoSlot(slotIdx); setSlotMenu(null) }, color: mismatch?'var(--danger)':undefined},
+                    ...(hasBadgeData?[{id:'badge', label:tp.addBadge, action:()=>{ addBadge(slotIdx); setSlotMenu(null) }}]:[]),
+                    {label:tp.slotInsertMap, action:()=>{ onAddMap?.(pageIdx,slotIdx); setSlotMenu(null) }},
+                    {id:'change', label:tp.changePhoto, action:()=>{ onOpenPicker(pageIdx,slotIdx); setSlotMenu(null) }},
+                    {label:tp.addCaption, action:()=>{ onAddCaption(pageIdx,slotIdx); setSlotMenu(null) }},
+                    {label:tp.removePhoto, action:()=>{ removeItem(slotIdx); setSlotMenu(null) }, danger:true},
+                    {label:tp.removePermFromAlbum, action:()=>{ const aid=item.asset_id; onRemovePermanently?.(aid,slotIdx); setSlotMenu(null) }, danger:true},
+    ]]
   }
 
   const changePageType=(ptId)=>{
@@ -347,6 +397,7 @@ export default function EditablePage({ page, pageIdx, profile, allPageTypes,
         <button className={'btn btn-sm '+(frameMode?'btn-primary':'')} aria-pressed={frameMode} onClick={()=>{
           setFrameMode(v=>!v);setFrameDraft(null);setEditCaptionIdx(null);setEditPhotoSlot(null);setEditMapSlot(null)
         }}>{frameMode?t.freeform.done:t.freeform.title}</button>
+        {phone&&!frameMode&&<button className={'btn btn-sm '+(resizing?'btn-primary':'')} aria-pressed={resizing} onClick={()=>setResizing(v=>!v)}>{resizing?t.mobile.resizeDone:t.mobile.resize}</button>}
         {frameMode&&<>
           <button className="btn btn-sm" onClick={addFreeFrame}>{t.freeform.add}</button>
           <select aria-label={t.freeform.layer} value={Math.min(frameIndex,page.items.length-1)} onChange={e=>setFrameIndex(Number(e.target.value))}
@@ -358,13 +409,14 @@ export default function EditablePage({ page, pageIdx, profile, allPageTypes,
           <span className="text-xs text-muted">{t.freeform.hint}</span>
         </>}
       </div>
+      {swapFrom!==null&&<p className="swap-hint" role="status">{t.mobile.swapHint}<button className="quiet" onClick={()=>setSwapFrom(null)}>{t.mobile.cancel}</button></p>}
       {/* Page canvas */}
       {(
       <div style={{width:W,height:H,
         background: pagePaper(page),
         position:'relative',
         boxShadow:'var(--shadow-page)',borderRadius:2,overflow:'hidden',
-        outline: isActive ? '2px solid var(--accent)' : 'none', outlineOffset:'3px',
+        outline: isActive && !phone ? '2px solid var(--accent)' : 'none', outlineOffset:'3px',
         userSelect:'none',WebkitUserSelect:'none'}}>
         {/* Margin overlay — shows actual margin lines per page */}
         {(()=>{
@@ -374,7 +426,7 @@ export default function EditablePage({ page, pageIdx, profile, allPageTypes,
           const mlPx = _mo.ml*scale, mrPx = _mo.mr*scale
           const mtPx = _mo.mt*scale, mbPx = _mo.mb*scale
           return (
-            <svg style={{position:'absolute',inset:0,width:'100%',height:'100%',pointerEvents:'none',zIndex:1}} overflow="visible">
+            <svg className="page-guides" style={{position:'absolute',inset:0,width:'100%',height:'100%',pointerEvents:'none',zIndex:1}} overflow="visible">
               {/* Margin lines */}
               <line x1={mlPx} y1={0} x2={mlPx} y2={H} stroke="rgba(100,140,200,0.35)" strokeWidth={0.7} strokeDasharray="4,3"/>
               <line x1={W-mrPx} y1={0} x2={W-mrPx} y2={H} stroke="rgba(100,140,200,0.35)" strokeWidth={0.7} strokeDasharray="4,3"/>
@@ -418,13 +470,18 @@ export default function EditablePage({ page, pageIdx, profile, allPageTypes,
           const isDragSrc=dragFromIdx===slotIdx
           const isDragTgt=dragOverIdx===slotIdx
           const isCaptionEdit=editCaptionIdx===slotIdx
-          const canDrag=!frameMode&&!!item&&!isPhotoEdit&&!isMapEdit&&!isCaptionEdit
+          const canDrag=!phone&&!frameMode&&!!item&&!isPhotoEdit&&!isMapEdit&&!isCaptionEdit
           const outlineColor=isPhotoEdit||isMapEdit?'#6a8fd8':mismatch?'var(--danger)':isDragTgt?'var(--accent)':'transparent'
           const outlineStyle=isDragTgt?'2px dashed':'3px solid'
 
           return (
             <div key={slotIdx}
-              onClick={()=>{ if(item?.type==='photo'&&!isPhotoEdit&&!isCaptionEdit) onPhotoClick?.(item.asset_id) }}
+              onClick={e=>{
+                if(phone) { tapSlot(e,slotIdx); return }
+                if(item?.type==='photo'&&!isPhotoEdit&&!isCaptionEdit) onPhotoClick?.(item.asset_id)
+              }}
+              {...(phone&&!frameMode&&!isPhotoEdit&&!isMapEdit?{role:'button',tabIndex:0,'aria-label':`${item?{photo:tp.slotMenuPhoto,map:tp.slotMenuMap,caption:tp.slotMenuCaption}[item.type]:tp.slotMenuEmpty} ${slotIdx+1}`,
+                onKeyDown:e=>{ if(e.target===e.currentTarget&&(e.key==='Enter'||e.key===' ')){e.preventDefault();tapSlot(e,slotIdx)} }}:{})}
               draggable={canDrag}
               onDragStart={e=>{if(!canDrag){e.preventDefault();return};setDragFromIdx(slotIdx)}}
               onDragEnd={()=>{setDragFromIdx(null);setDragOverIdx(null)}}
@@ -447,7 +504,7 @@ export default function EditablePage({ page, pageIdx, profile, allPageTypes,
               style={{
                 position:'absolute',left:r.x,top:r.y,width:r.w,height:r.h,
                 overflow:'hidden',boxSizing:'border-box',
-                outline:`${outlineStyle} ${outlineColor}`,outlineOffset:'-3px',
+                  outline:swapFrom===slotIdx?'3px solid var(--accent)':`${outlineStyle} ${outlineColor}`,outlineOffset:'-3px',
                 zIndex:frameMode?1:isDragSrc||isDragTgt?5:isPhotoEdit?8:1,
               }}>
 
@@ -458,19 +515,13 @@ export default function EditablePage({ page, pageIdx, profile, allPageTypes,
                     style={{width:'100%',height:'100%',background:'#d0cdc6',
                       display:'flex',alignItems:'center',justifyContent:'center',
                       cursor:'pointer',userSelect:'none'}}
-                    onClick={e=>{ e.stopPropagation(); onOpenPicker(pageIdx,slotIdx) }}>
+                    onClick={e=>{ if(phone) return; e.stopPropagation(); onOpenPicker(pageIdx,slotIdx) }}>
                     <span style={{fontSize:Math.max(10,Math.min(22,r.w*0.18)),color:'#999',
                       fontFamily:'var(--font-body)',lineHeight:1,pointerEvents:'none'}}>＋</span>
                   </div>
                   <button className="slot-menu-btn" title={tp.slotActions} aria-label={tp.slotActions} onClick={e=>{
                     e.stopPropagation()
-                    const canRemove=page.items.length>1
-                    openSlotMenu(e, tp.slotMenuEmpty, [
-                      {label:tp.choosePhoto, action:()=>{ onOpenPicker(pageIdx,slotIdx); setSlotMenu(null) }},
-                      {label:tp.addCaptionBtn, action:()=>{ onAddCaption(pageIdx,slotIdx); setSlotMenu(null) }},
-                      {label:tp.slotAddMap,  action:()=>{ onAddMap?.(pageIdx,slotIdx); setSlotMenu(null) }},
-                      ...(canRemove?[{label:tp.removeSlot, action:()=>{ removeSlot(slotIdx); setSlotMenu(null) }, danger:true}]:[]),
-                    ])
+                    openSlotMenu(e, ...slotActions(slotIdx))
                   }}>⋮</button>
                 </>
               )}
@@ -534,16 +585,16 @@ export default function EditablePage({ page, pageIdx, profile, allPageTypes,
                       fontSize: fs,
                       padding: `${1.5*scale}px ${5*scale}px`,
                       borderRadius: br,
-                      zIndex:5, pointerEvents:'auto',
+                      zIndex:5, pointerEvents:phone?'none':'auto',
                       whiteSpace:'nowrap',
                     }}>
                     <span style={{lineHeight:1}}>{badge.text}</span>
-                    <button
+                    {!phone&&<button
                       onClick={e=>{ e.stopPropagation(); removeBadge(slotIdx, badge.id) }}
                       title={tp.removeBadge}
                       style={{ background:'none', border:'none', cursor:'pointer',
                         color: bc.text_color || '#ffffff', padding:0, fontSize: fs,
-                        lineHeight:1, opacity:0.75, marginLeft: 2*scale }}>✕</button>
+                        lineHeight:1, opacity:0.75, marginLeft: 2*scale }}>✕</button>}
                   </div>
                 ))
               })()}
@@ -552,16 +603,7 @@ export default function EditablePage({ page, pageIdx, profile, allPageTypes,
               {item?.type==='photo'&&!isPhotoEdit&&(
                 <button className="slot-menu-btn" title={tp.slotActions} aria-label={tp.slotActions} onClick={e=>{
                   e.stopPropagation()
-                  const hasBadgeData=!!(item._badge_date||item._badge_location)
-                  openSlotMenu(e, tp.slotMenuPhoto, [
-                    {label: mismatch ? tp.repositionMismatch : tp.reposition, action:()=>{ setEditPhotoSlot(slotIdx); setSlotMenu(null) }, color: mismatch?'var(--danger)':undefined},
-                    ...(hasBadgeData?[{label:tp.addBadge, action:()=>{ addBadge(slotIdx); setSlotMenu(null) }}]:[]),
-                    {label:tp.slotInsertMap, action:()=>{ onAddMap?.(pageIdx,slotIdx); setSlotMenu(null) }},
-                    {label:tp.changePhoto, action:()=>{ onOpenPicker(pageIdx,slotIdx); setSlotMenu(null) }},
-                    {label:tp.addCaption, action:()=>{ onAddCaption(pageIdx,slotIdx); setSlotMenu(null) }},
-                    {label:tp.removePhoto, action:()=>{ removeItem(slotIdx); setSlotMenu(null) }, danger:true},
-                    {label:tp.removePermFromAlbum, action:()=>{ const aid=item.asset_id; onRemovePermanently?.(aid,slotIdx); setSlotMenu(null) }, danger:true},
-                  ])
+                  openSlotMenu(e, ...slotActions(slotIdx))
                 }}>⋮</button>
               )}
 
@@ -582,11 +624,7 @@ export default function EditablePage({ page, pageIdx, profile, allPageTypes,
               {item?.type==='map'&&!isMapEdit&&(
                 <button className="slot-menu-btn" title={tp.slotActions} aria-label={tp.slotActions} onClick={e=>{
                   e.stopPropagation()
-                  openSlotMenu(e, tp.slotMenuMap, [
-                    {label:tp.mapReposition, action:()=>{ setEditMapSlot(slotIdx); setSlotMenu(null) }},
-                    {label:tp.mapRegenerate, action:()=>{ onAddMap?.(pageIdx,slotIdx); setSlotMenu(null) }},
-                    {label:tp.mapRemove, action:()=>{ removeItem(slotIdx); setSlotMenu(null) }, danger:true},
-                  ])
+                  openSlotMenu(e, ...slotActions(slotIdx))
                 }}>⋮</button>
               )}
 
@@ -656,12 +694,11 @@ export default function EditablePage({ page, pageIdx, profile, allPageTypes,
                   ['var(--font-mono)',                    'Mono'],
                 ]
 
-                if (isCaptionEdit) return (
-                  <>
-                    {/* Floating toolbar — portal to document.body, unaffected by slot size */}
-                    {createPortal(
-                      <div style={{
-                        position:'fixed', bottom:20, left:'50%', transform:'translateX(-50%)',
+                const closeCaption=()=>{ if(syncToImmich) syncCaptionToImmich(slotIdx); setEditCaptionIdx(null) }
+                // Floating toolbar — portal to document.body, unaffected by slot size.
+                const toolbar = isCaptionEdit && createPortal(
+                      <div className="caption-bar" onClick={e=>e.stopPropagation()} style={{
+                        position:'fixed', ...(phone?{top:8}:{bottom:20}), left:'50%', transform:'translateX(-50%)',
                         width:'min(calc(100vw - 24px), 720px)',
                         background:'var(--bg2)', backdropFilter:'blur(18px)',
                         borderRadius:14, border:'1px solid var(--border)',
@@ -669,8 +706,12 @@ export default function EditablePage({ page, pageIdx, profile, allPageTypes,
                         zIndex:9999, overflow:'hidden',
                         userSelect:'none', WebkitUserSelect:'none',
                       }}>
+                        {phone&&<div className="caption-top">
+                          <div><h2>{tp.slotMenuCaption}</h2><button className="quiet" style={{color:'var(--danger)'}} onClick={()=>{setEditCaptionIdx(null);removeItem(slotIdx)}}>{t.mobile.removeText}</button><button className="quiet strong" onClick={closeCaption}>{t.mobile.done}</button></div>
+                          <textarea ref={textareaRef} autoFocus rows={3} aria-label={t.mobile.text} value={item.text||''} onChange={e=>updateCaption(slotIdx,e.target.value)}/>
+                        </div>}
                         {/* ── Main row ── */}
-                        <div onMouseDown={e=>e.preventDefault()} style={{
+                        <div className="caption-tools" onMouseDown={e=>e.preventDefault()} style={{
                           display:'flex', gap:3, padding:'7px 10px', alignItems:'center', flexWrap:'wrap',
                         }}>
                           <span style={{fontSize:11,color:'var(--text3)',fontFamily:'var(--font-body)',
@@ -828,8 +869,11 @@ export default function EditablePage({ page, pageIdx, profile, allPageTypes,
                         )}
                       </div>,
                       document.body
-                    )}
+                    )
 
+                if (isCaptionEdit && !phone) return (
+                  <>
+                    {toolbar}
                     {/* Slot content — full-height textarea, gold outline shows active state */}
                     <div style={{width:'100%',height:'100%',background:bg,
                       outline:'2px solid rgba(21,93,69,0.55)',outlineOffset:'-2px'}}>
@@ -850,13 +894,13 @@ export default function EditablePage({ page, pageIdx, profile, allPageTypes,
                 )
 
                 // View mode
-                return (
+                return (<>{toolbar}
                   <div style={{width:'100%',height:'100%',background:bg,
                     display:'flex',alignItems:valign,
                     justifyContent:align==='left'?'flex-start':align==='right'?'flex-end':'center',
                     padding:Math.max(8,r.w*0.05),
                     cursor:'text'}}
-                    onClick={()=>setEditCaptionIdx(slotIdx)}>
+                    onClick={()=>{ if(!phone) setEditCaptionIdx(slotIdx) }}>
                     <span style={{color,fontFamily:font,fontStyle:italic?'italic':'normal',
                       fontWeight:bold?'bold':'normal',
                       textDecoration:underline?'underline':'none',
@@ -869,20 +913,17 @@ export default function EditablePage({ page, pageIdx, profile, allPageTypes,
                     </span>
                     <button className="slot-menu-btn" title={tp.slotActions} aria-label={tp.slotActions} onClick={e=>{
                       e.stopPropagation()
-                      openSlotMenu(e, tp.slotMenuCaption, [
-                        {label:tp.editCaption, action:()=>{ setEditCaptionIdx(slotIdx); setSlotMenu(null) }},
-                        {label:tp.captionRemove, action:()=>{ removeItem(slotIdx); setSlotMenu(null) }, danger:true},
-                      ])
+                      openSlotMenu(e, ...slotActions(slotIdx))
                     }}>⋮</button>
                   </div>
-                )
+                </>)
               })()}
             </div>
           )
         })}
 
         {/* Slot dividers */}
-        {!frameMode&&<SlotDividers items={page.items} pw={pw} ph={ph} profile={profile} scale={scale} pageNum={pageIdx+2}
+        {!frameMode&&(!phone||resizing)&&<SlotDividers items={page.items} pw={pw} ph={ph} profile={profile} scale={scale} pageNum={pageIdx+2}
           onUpdateItems={newItems=>onUpdatePage({...page,items:newItems,page_type_id:'custom',page_type:{id:'custom',label:'Custom',slots:newItems.map(i=>i.slot)}})}/>}
         {frameMode&&<FreeformFrames items={page.items} pw={pw} ph={ph} profile={profile} scale={scale} pageNum={pageIdx+2}
           index={Math.min(frameIndex,page.items.length-1)} onSelect={setFrameIndex} onDraft={setFrameDraft} onCommit={commitFrames}/>}
@@ -891,7 +932,18 @@ export default function EditablePage({ page, pageIdx, profile, allPageTypes,
     </div>
 
     {/* ── Floating slot action menu (portal, outside page canvas) ── */}
-    {slotMenu && createPortal(
+    {slotMenu && phone && (()=>{
+      const at=slotMenu.slotIdx, item=page.items[at]?.item
+      const plain=label=>label.replace(/^[^a-zA-ZÀ-ÖØ-öø-ÿ\d]+/, '').trim()
+      const badge=item?.badges?.[0]
+      const rows=slotMenu.items.map(({id,label,action,danger})=>({act:action,danger,
+        label:id==='move'?t.mobile.move:id==='change'?t.mobile.change:plain(label),
+        ...(id==='badge'&&badge?{label:t.mobile.removeBadge,act:()=>removeBadge(at,badge.id)}:{}), first:id==='change'}))
+      const main=[...rows.filter(x=>x.first),...rows.filter(x=>!x.first&&!x.danger)]
+      if(item&&page.items.length>1) main.splice(1,0,{label:t.mobile.swap,act:()=>setSwapFrom(at)})
+      return <ActionSheet title={slotMenu.title} onClose={()=>setSlotMenu(null)} groups={[main,rows.filter(x=>x.danger)]}/>
+    })()}
+    {slotMenu && !phone && createPortal(
       (()=>{
         const VH=window.innerHeight, VW=window.innerWidth
         const menuH=32+slotMenu.items.length*46, menuW=200

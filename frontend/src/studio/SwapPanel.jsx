@@ -51,7 +51,7 @@ export default function SwapPanel({ s, lang, draft, index, page, edit, editPage,
 
   return (
     <div className="swap">
-      <div className="swap-head"><h2>{s.swapTitle}</h2><button type="button" className="quiet strong" onClick={() => setSelected(null)}>{s.done}</button></div>
+      <div className="swap-head grip"><h2>{s.swapTitle}</h2><button type="button" className="quiet strong" onClick={() => setSelected(null)}>{s.done}</button></div>
       {all ? <PhotoGrid s={s} draft={draft} index={index} current={photo.id} onPick={pick}/> : <>
         <div className="swap-grid">{tiles([first, ...others].filter(p => !gone.has(p.id)))}</div>
         {sameDay.length > 0 && <><h3>{s.sameDay}</h3><div className="swap-grid small">{tiles(sameDay)}</div></>}

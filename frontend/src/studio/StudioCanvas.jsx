@@ -8,13 +8,16 @@ const spin = rot => rot ? `rotate(${rot.join(' ')})` : undefined
 
 /** The page being edited. Photos, days, text and stickers can be tapped, dragged and reached by keyboard. */
 export default function StudioCanvas({ draft, index, selected, onSelect, onPhoto, onExtra, label, labels }) {
-  const svg = useRef(null), drag = useRef(null)
+  const svg = useRef(null), drag = useRef(null), touch = useRef(false)
   const scene = useMemo(() => buildScene(draft, index, measure), [draft, index])
   const photos = scene.nodes.filter(n => n.t === 'photo' && n.ref !== undefined)
   const point = e => { const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.current.getScreenCTM().inverse()); return [p.x, p.y] }
 
-  const start = (e, target, move) => {
+  // With a mouse, pressing selects and drags at once. With a finger, a tap selects and only then does dragging
+  // move the item, so a swipe across a photo still turns the page.
+  const start = (e, target, move, on) => {
     if (e.button) return
+    if (e.pointerType !== 'mouse' && (!on || !e.isPrimary)) { drag.current = null; return }
     e.stopPropagation()
     e.currentTarget.setPointerCapture(e.pointerId)
     drag.current = { from: point(e), move, moved: false, group: 'drag' + e.timeStamp }
@@ -29,6 +32,8 @@ export default function StudioCanvas({ draft, index, selected, onSelect, onPhoto
     d.move(dx, dy, d.group)
   }
   const end = () => { drag.current = null }
+  const tap = (e, target) => { e.stopPropagation(); if (touch.current) onSelect(target) }
+  const grip = on => on ? { 'data-drag': '' } : {}
   const dragPhoto = node => {
     const at = placePhoto(node), a = -(node.rot?.[0] || 0) * Math.PI / 180
     const cx = (node.x + node.w / 2 - at.x) / at.w, cy = (node.y + node.h / 2 - at.y) / at.h
@@ -50,22 +55,23 @@ export default function StudioCanvas({ draft, index, selected, onSelect, onPhoto
   const extras = draft.pages[index].extras || []
 
   return (
-    <SceneView scene={scene} big svgRef={svg} label={label} className="scene-edit" onPointerDown={() => onSelect(null)} onPointerMove={onMove} onPointerUp={end} onPointerCancel={end}
+    <SceneView scene={scene} big svgRef={svg} label={label} className="scene-edit" onPointerDownCapture={e => { touch.current = e.pointerType !== 'mouse' }} onPointerDown={() => { if (!touch.current) onSelect(null) }} onClick={e => tap(e, null)} onPointerMove={onMove} onPointerUp={end} onPointerCancel={end}
       style={{ aspectRatio: `${scene.w} / ${scene.h}`, '--ratio': scene.w / scene.h }}>
       {photos.map(node => (
         <path key={'p' + node.ref} d={framePath(node)} transform={spin(node.rot)} className={`hit grab${isPhoto(node.ref) ? ' on' : ''}`} tabIndex={0} role="button" aria-label={labels.photo(node.ref + 1)} aria-pressed={isPhoto(node.ref)}
-          onPointerDown={e => start(e, { type: 'photo', i: node.ref }, node.id ? dragPhoto(node) : null)}
+          {...grip(isPhoto(node.ref) && node.id)} onClick={e => tap(e, { type: 'photo', i: node.ref })}
+          onPointerDown={e => start(e, { type: 'photo', i: node.ref }, node.id ? dragPhoto(node) : null, isPhoto(node.ref))}
           onKeyDown={e => { press(e, { type: 'photo', i: node.ref }); if (node.id && isPhoto(node.ref)) nudge(e, dragPhoto(node)) }}/>
       ))}
       {scene.days.map(d => (
         <rect key={d.date} x={d.x} y={d.y} width={d.w} height={d.h} className={`hit${selected?.date === d.date ? ' on' : ''}`} tabIndex={0} role="button" aria-label={labels.day(d.date)}
-          onPointerDown={e => start(e, { type: 'day', date: d.date }, null)} onKeyDown={e => press(e, { type: 'day', date: d.date })}/>
+          onClick={e => tap(e, { type: 'day', date: d.date })} onPointerDown={e => start(e, { type: 'day', date: d.date }, null)} onKeyDown={e => press(e, { type: 'day', date: d.date })}/>
       ))}
       {scene.extras.map((box, i) => {
         const target = { type: 'extra', id: box.id }, on = selected?.type === 'extra' && selected.id === box.id
         return <rect key={box.id} x={box.x} y={box.y} width={box.w} height={box.h} className={`hit grab${on ? ' on' : ''}`} tabIndex={0} role="button" aria-label={labels.extra} aria-pressed={on}
           transform={box.deg ? `rotate(${box.deg} ${box.x + box.w / 2} ${box.y + box.h / 2})` : undefined}
-          onPointerDown={e => start(e, target, dragExtra(extras[i]))} onKeyDown={e => { press(e, target); if (on) nudge(e, dragExtra(extras[i])) }}/>
+          {...grip(on)} onClick={e => tap(e, target)} onPointerDown={e => start(e, target, dragExtra(extras[i]), on)} onKeyDown={e => { press(e, target); if (on) nudge(e, dragExtra(extras[i])) }}/>
       })}
     </SceneView>
   )

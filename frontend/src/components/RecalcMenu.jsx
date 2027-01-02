@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { createPortal } from 'react-dom'
+import { isPhone } from '../utils/phone'
 import { useT } from '../i18n.jsx'
 
 export default function RecalcMenu({ anchorRef, currentPage, totalPages, busy, onAction, onClose }) {
@@ -8,7 +9,7 @@ export default function RecalcMenu({ anchorRef, currentPage, totalPages, busy, o
   const atTitle = currentPage === -1 || currentPage >= totalPages
   const isFirst  = fromIdx === 0
 
-  const [pos, setPos] = useState(null)
+  const [pos, setPos] = useState(isPhone() ? { top: 80, left: 8 } : null)
   const SECTIONS = tp.recalcSections(fromIdx, totalPages, atTitle, isFirst)
 
   useEffect(() => {
@@ -32,12 +33,12 @@ export default function RecalcMenu({ anchorRef, currentPage, totalPages, busy, o
 
   return createPortal(
     <>
-      <div style={{position:'fixed',inset:0,zIndex:9998}} onClick={onClose}/>
+      <div style={{position:'fixed',inset:0,zIndex:9998,background:isPhone()?'var(--scrim)':undefined}} onClick={onClose}/>
 
       <div style={{
-        position:'fixed', top:menuTop, left:menuLeft, width,
+        position:'fixed', ...(isPhone()?{bottom:0,left:0,right:0}:{top:menuTop,left:menuLeft,width}),
         background:'var(--bg2)', border:'1px solid var(--border)',
-        borderRadius:10, boxShadow:'var(--shadow-lg)',
+        borderRadius:isPhone()?'20px 20px 0 0':10, boxShadow:'var(--shadow-lg)',
         zIndex:9999, overflow:'hidden',
       }}>
         {/* Header */}
@@ -55,7 +56,7 @@ export default function RecalcMenu({ anchorRef, currentPage, totalPages, busy, o
             </span>
             <button onClick={onClose}
               style={{background:'none',border:'none',color:'var(--text3)',
-                fontSize:16,cursor:'pointer',lineHeight:1,padding:'0 2px',
+                fontSize:16,cursor:'pointer',lineHeight:1,padding:'0 2px',...(isPhone()?{width:44,height:44}:{}),
                 display:'flex',alignItems:'center',justifyContent:'center'}}>✕</button>
           </div>
         </div>

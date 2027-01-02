@@ -93,3 +93,10 @@ Calendars, cards, prints and books start with "Who is it about?" when Immich has
 - Immich 3 and later return albums without their photos. `get_album_detail` then finds them through search.
 
 The quiet style of these screens is in `frontend/src/components/fine.css`. The other screens still use the previous style.
+
+### Phone layout
+- `utils/phone.js` decides what counts as a phone and sets a `phone` class on `<html>`; phone styles hang off that class. Desktop keeps every control.
+- Calendar, card and print editor: the page fills the screen, tools open in a panel from the bottom, swipe changes the page, tap selects, drag moves and pinch zooms the selected photo.
+- Book editor: Pages, Style and More at the bottom. Tapping a photo opens its actions, including swapping two photos by tapping. Frame handles appear after "Resize photos". Captions are typed in a panel at the top so the keyboard does not cover them.
+- All drag handles use pointer events, so they work with a finger, a pen or a mouse. Mark anything draggable with `data-drag` so it does not turn the page.
+- The home screen icon opens the normal browser (`display: browser`): a PDF download is unreliable in an iPhone's full-screen web app mode. Checked in Chromium with phone emulation and touch events, not in Safari on a real iPhone.

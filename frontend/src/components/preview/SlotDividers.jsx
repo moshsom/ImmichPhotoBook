@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { marginsForPage } from '../../utils/pageGeometry'
+import { isPhone } from '../../utils/phone'
 import { useT } from '../../i18n.jsx'
 
 // ── Per-slot resize handles ──────────────────────────────────────────────────
@@ -165,8 +166,8 @@ export default function SlotDividers({ items: _rawItems, pw, ph, profile, scale,
       }
       onUpdateItems(ns)
     }
-    const onUp = () => { dragRef.current=null; window.removeEventListener('mousemove',onMove); window.removeEventListener('mouseup',onUp) }
-    window.addEventListener('mousemove',onMove); window.addEventListener('mouseup',onUp)
+    const onUp = () => { dragRef.current=null; window.removeEventListener('pointermove',onMove); window.removeEventListener('pointerup',onUp); window.removeEventListener('pointercancel', onUp) }
+    window.addEventListener('pointermove',onMove); window.addEventListener('pointerup',onUp); window.addEventListener('pointercancel', onUp)
   }
 
   const startMove = (e, slotIdx) => {
@@ -188,13 +189,13 @@ export default function SlotDividers({ items: _rawItems, pw, ph, profile, scale,
       dragRef.current.startY = me.clientY
       dragRef.current.snap = ns
     }
-    const onUp = () => { dragRef.current=null; window.removeEventListener('mousemove',onMove); window.removeEventListener('mouseup',onUp) }
-    window.addEventListener('mousemove', onMove); window.addEventListener('mouseup', onUp)
+    const onUp = () => { dragRef.current=null; window.removeEventListener('pointermove',onMove); window.removeEventListener('pointerup',onUp); window.removeEventListener('pointercancel', onUp) }
+    window.addEventListener('pointermove', onMove); window.addEventListener('pointerup', onUp); window.addEventListener('pointercancel', onUp)
   }
 
   const sx = pct => (_m.ml + (pct/100)*uw) * scale
   const sy = pct => (_m.mt + (pct/100)*uh) * scale
-  const GRAB = 16, PILL = 28, THICK = 10
+  const GRAB = isPhone() ? 36 : 16, PILL = 28, THICK = 10
 
   return (
     <>
@@ -205,7 +206,7 @@ export default function SlotDividers({ items: _rawItems, pw, ph, profile, scale,
         const x2 = sx(s.x + s.w), y2 = sy(s.y + s.h)
         return (
           <div key={`move-${si}`}
-            onMouseDown={e => { if (e.ctrlKey) startMove(e, si) }}
+            onPointerDown={e => { if (e.ctrlKey) startMove(e, si) }}
             title={ctrlHeld ? `Trascina per spostare slot ${si+1}` : undefined}
             style={{
               position: 'absolute', left: x1, top: y1,
@@ -229,7 +230,7 @@ export default function SlotDividers({ items: _rawItems, pw, ph, profile, scale,
           const len = x2-x1
           return (
             <div key={`${h.slotIdx}-${h.side}`}
-              onMouseDown={e=>startDrag(e,h)}
+              data-drag onPointerDown={e=>startDrag(e,h)}
               title={h.isOuter ? `Margine slot ${h.slotIdx+1} (${h.side})` : tp.resizeHintH(h.slotIdx+1, h.side)}
               style={{
                 position:'absolute', left:x1, top:yPx-GRAB/2,
@@ -255,7 +256,7 @@ export default function SlotDividers({ items: _rawItems, pw, ph, profile, scale,
           const len = y2-y1
           return (
             <div key={`${h.slotIdx}-${h.side}`}
-              onMouseDown={e=>startDrag(e,h)}
+              data-drag onPointerDown={e=>startDrag(e,h)}
               title={h.isOuter ? `Margine slot ${h.slotIdx+1} (${h.side})` : tp.resizeHintV(h.slotIdx+1, h.side)}
               style={{
                 position:'absolute', top:y1, left:xPx-GRAB/2,

@@ -297,12 +297,12 @@ function SlotEditorModal({ initSlots, initLabel, initPtOrientation='portrait', l
       const d = dragRef.current
       if (d) setSlots(prev => applySnap(prev, d.si))
       dragRef.current = null
-      window.removeEventListener('mousemove', onMove)
-      window.removeEventListener('mouseup', onUp)
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerup', onUp); window.removeEventListener('pointercancel', onUp)
     }
 
-    window.addEventListener('mousemove', onMove)
-    window.addEventListener('mouseup', onUp)
+    window.addEventListener('pointermove', onMove)
+    window.addEventListener('pointerup', onUp); window.addEventListener('pointercancel', onUp)
   }
 
   // Avvia drag per spostare uno slot (interno)
@@ -335,12 +335,12 @@ function SlotEditorModal({ initSlots, initLabel, initPtOrientation='portrait', l
       const d = dragRef.current
       if (d) setSlots(prev => applySnap(prev, d.si))
       dragRef.current = null
-      window.removeEventListener('mousemove', onMove)
-      window.removeEventListener('mouseup', onUp)
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerup', onUp); window.removeEventListener('pointercancel', onUp)
     }
 
-    window.addEventListener('mousemove', onMove)
-    window.addEventListener('mouseup', onUp)
+    window.addEventListener('pointermove', onMove)
+    window.addEventListener('pointerup', onUp); window.addEventListener('pointercancel', onUp)
   }
 
   // Handle descriptor: returns SVG rect props for grab zone + visual bar + pill
@@ -384,7 +384,7 @@ function SlotEditorModal({ initSlots, initLabel, initPtOrientation='portrait', l
           x={grab.x} y={grab.y} width={grab.w} height={grab.h}
           fill="transparent"
           style={{ cursor }}
-          onMouseDown={e => startDrag(e, si, edge)}
+          data-drag onPointerDown={e => startDrag(e, si, edge)}
           onMouseEnter={() => setHover({si, edge})}
           onMouseLeave={() => setHover(null)}/>
         {/* Visual bar */}
@@ -621,7 +621,7 @@ function SlotEditorModal({ initSlots, initLabel, initPtOrientation='portrait', l
                             width={innerW} height={innerH}
                             fill="transparent"
                             style={{ cursor:'move' }}
-                            onMouseDown={e => startMoveDrag(e, i)}
+                            data-drag onPointerDown={e => startMoveDrag(e, i)}
                           />
                         )}
                       </>)

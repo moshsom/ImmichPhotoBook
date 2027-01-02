@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { isPhone } from '../../utils/phone'
 import { useT } from '../../i18n.jsx'
 import { getPageDims, slotRect, photoStyle } from '../../utils/pageGeometry'
 import { suggestEditorialLayouts, applyEditorialLayout } from '../../utils/editorialLayouts'
@@ -6,6 +7,12 @@ import { suggestEditorialLayouts, applyEditorialLayout } from '../../utils/edito
 export default function EditorialLayoutPicker({page, pageIdx, profile, photoAspects, photoTransforms, onUpdatePage}) {
   const t = useT().preview
   const [open,setOpen] = useState(false)
+  useEffect(()=>{
+    if(!open||!isPhone()) return
+    const close=e=>{ if(!e.target.closest('.page-tools')) setOpen(false) }
+    document.addEventListener('pointerdown',close)
+    return ()=>document.removeEventListener('pointerdown',close)
+  },[open])
   const options = useMemo(()=>suggestEditorialLayouts(page,photoAspects,profile,pageIdx+2),
     [page,photoAspects,profile,pageIdx])
   const [pw,ph] = getPageDims(profile)

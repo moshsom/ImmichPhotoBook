@@ -15,6 +15,7 @@
  *   default DividerEditor     — full editor (ProfilesPage)
  */
 
+import { isPhone, usePhone } from '../utils/phone'
 import { FONTS, DISPLAY_FONTS, family, measure, printable, useFonts } from '../studio/fonts'
 import { useState, useRef, useEffect, useCallback } from 'react'
 import { createPortal } from 'react-dom'
@@ -230,9 +231,9 @@ export function DividerCanvas({
         const d = dragRef.current; if (!d || d.type !== 'resize') return
         onResize?.(d.id, computeResize(d, me))
       }
-      const onUp = () => { dragRef.current = null; document.removeEventListener('mousemove', onMove); document.removeEventListener('mouseup', onUp) }
-      document.addEventListener('mousemove', onMove)
-      document.addEventListener('mouseup', onUp)
+      const onUp = () => { dragRef.current = null; document.removeEventListener('pointermove', onMove); document.removeEventListener('pointerup', onUp); document.removeEventListener('pointercancel', onUp) }
+      document.addEventListener('pointermove', onMove)
+      document.addEventListener('pointerup', onUp); document.addEventListener('pointercancel', onUp)
       return
     }
 
@@ -251,9 +252,9 @@ export function DividerCanvas({
           const dy = (me.clientY - d.sy) / d.blockH * 100 / d.zoom
           onPhotoPan?.(d.id, clamp(d.ox + dx, -50, 50), clamp(d.oy + dy, -50, 50))
         }
-        const onUp = () => { dragRef.current = null; document.removeEventListener('mousemove', onMove); document.removeEventListener('mouseup', onUp) }
-        document.addEventListener('mousemove', onMove)
-        document.addEventListener('mouseup', onUp)
+        const onUp = () => { dragRef.current = null; document.removeEventListener('pointermove', onMove); document.removeEventListener('pointerup', onUp); document.removeEventListener('pointercancel', onUp) }
+        document.addEventListener('pointermove', onMove)
+        document.addEventListener('pointerup', onUp); document.addEventListener('pointercancel', onUp)
         return
       }
     }
@@ -267,9 +268,9 @@ export function DividerCanvas({
       const ny = clamp(d.oy + (me.clientY-d.sy)/d.cH*100, 2, 98)
       onDrag?.(d.id, nx, ny)
     }
-    const onUp = () => { dragRef.current = null; document.removeEventListener('mousemove', onMove); document.removeEventListener('mouseup', onUp) }
-    document.addEventListener('mousemove', onMove)
-    document.addEventListener('mouseup', onUp)
+    const onUp = () => { dragRef.current = null; document.removeEventListener('pointermove', onMove); document.removeEventListener('pointerup', onUp); document.removeEventListener('pointercancel', onUp) }
+    document.addEventListener('pointermove', onMove)
+    document.addEventListener('pointerup', onUp); document.addEventListener('pointercancel', onUp)
   }
 
   const selRing = (id) => id === selectedId ? { outline:'2px solid var(--success)', outlineOffset:2 } : {}
@@ -311,7 +312,7 @@ export function DividerCanvas({
                 zIndex: zIdx,
                 ...selRing(l.id),
               }}
-              onMouseDown={e => beginDrag(e, l.id)}
+              data-drag={readOnly ? undefined : ''} onPointerDown={e => beginDrag(e, l.id)}
               onClick={e => { e.stopPropagation(); onSelect?.(l.id) }}
             >
               <div style={{
@@ -335,7 +336,7 @@ export function DividerCanvas({
           <svg key={el.id} viewBox="-50 -50 100 100" aria-hidden="true"
             style={{ position:'absolute', left:`${el.x}%`, top:`${el.y}%`, width:`${el.w||7}%`, transform:'translate(-50%,-50%)',
               opacity:(el.opacity??100)/100, zIndex:zIdx, cursor:readOnly?'default':'move', ...selRing(el.id) }}
-            onMouseDown={e => beginDrag(e, el.id)} onClick={e => { e.stopPropagation(); onSelect?.(el.id) }}>
+            data-drag={readOnly ? undefined : ''} onPointerDown={e => beginDrag(e, el.id)} onClick={e => { e.stopPropagation(); onSelect?.(el.id) }}>
             {(el.parts||[]).map((p, i) => <path key={i} d={p.d} fill={p.fill||'none'} stroke={p.stroke} strokeWidth={p.width} strokeLinecap="round" strokeLinejoin="round"/>)}
           </svg>
         )
@@ -369,7 +370,7 @@ export function DividerCanvas({
                 pointerEvents:'auto', zIndex: zIdx,
                 ...selRing(el.id),
               }}
-              onMouseDown={e => beginDrag(e, el.id)}
+              data-drag={readOnly ? undefined : ''} onPointerDown={e => beginDrag(e, el.id)}
               onClick={e => { e.stopPropagation(); onSelect?.(el.id) }}
             >
               {shown}
@@ -398,7 +399,7 @@ export function DividerCanvas({
               pointerEvents:'auto', zIndex: zIdx,
               boxSizing:'border-box', overflow:'hidden',
             }}
-            onMouseDown={e => beginDrag(e, el.id)}
+            data-drag={readOnly ? undefined : ''} onPointerDown={e => beginDrag(e, el.id)}
             onClick={e => { e.stopPropagation(); onSelect?.(el.id) }}
             onWheel={el.type === 'photo' && !readOnly && onPhotoZoom ? (e) => {
               e.stopPropagation(); e.preventDefault()
@@ -439,7 +440,7 @@ export function DividerCanvas({
                   zIndex: 20,
                   ...h.css,
                 }}
-                onMouseDown={e => { e.stopPropagation(); beginDrag(e, el.id, h.id) }}
+                data-drag onPointerDown={e => { e.stopPropagation(); beginDrag(e, el.id, h.id) }}
               />
             ))}
           </div>
@@ -781,7 +782,7 @@ function DividerPhotoPickerModal({ assets, currentId, onSelect, onClose }) {
 // ── DividerEditor ─────────────────────────────────────────────────────────────
 
 export default function DividerEditor({ value, onChange, profile, albumInfo, canvasWidth = 300, assets, dividerMapUrl }) {
-  const td = useT().divider
+  const t = useT(), td = t.divider
   const ds = migrateDividerStyle(value)
   const [selectedId, setSelectedId] = useState(null)
   const [dragId, setDragId]           = useState(null)
@@ -879,14 +880,14 @@ export default function DividerEditor({ value, onChange, profile, albumInfo, can
   const displayItems = [...orderedFlat].reverse()
 
   return (
-    <div style={{
+    <div className="divider-editor" style={{
       display:'flex', gap:12, alignItems:'start', overflowX:'auto',
     }}>
 
       {/* ── Col 1: Canvas ── */}
       <div style={{ width:canvasW, flexShrink:0, display:'flex', flexDirection:'column', gap:4 }}>
         <p className="text-xs text-muted" style={{ margin:0, fontSize:11 }}>
-          {td.dragHint}
+          {isPhone() ? t.mobile.coverHint : td.dragHint}
         </p>
         <DividerCanvas
           style={ds} albumInfo={albumInfo}
@@ -1088,15 +1089,16 @@ export function DividerEditorModal({ value, onChange, onClose, profile, albumInf
     }
     const onUp = () => {
       resizeDragRef.current = null
-      document.removeEventListener('mousemove', onMove)
-      document.removeEventListener('mouseup', onUp)
+      document.removeEventListener('pointermove', onMove)
+      document.removeEventListener('pointerup', onUp); document.removeEventListener('pointercancel', onUp)
     }
-    document.addEventListener('mousemove', onMove)
-    document.addEventListener('mouseup', onUp)
+    document.addEventListener('pointermove', onMove)
+    document.addEventListener('pointerup', onUp); document.addEventListener('pointercancel', onUp)
   }
 
   // Reserve ~500px for the two side panels (220px layers + 240px props + gaps + padding)
-  const canvasWidth = size.w ? Math.max(220, Math.round(size.w - 500)) : Math.max(340, Math.round(Math.min(window.innerWidth * 0.97, 1800) - 500))
+  const phone = usePhone()
+  const canvasWidth = phone ? Math.min(560, window.innerWidth - 32) : size.w ? Math.max(220, Math.round(size.w - 500)) : Math.max(340, Math.round(Math.min(window.innerWidth * 0.97, 1800) - 500))
 
   return createPortal(
     <>
@@ -1106,7 +1108,7 @@ export function DividerEditorModal({ value, onChange, onClose, profile, albumInf
         onWheel={e => e.stopPropagation()}
       />
       <div
-        ref={modalRef}
+        ref={modalRef} className="full-modal" role="dialog" aria-modal="true" aria-label={modalTitle || td.styleModalTitle}
         style={{
           position:'fixed', top:'4%', left:'50%', transform:'translateX(-50%)',
           width: size.w ? size.w : 'min(1800px, 97vw)',
@@ -1143,17 +1145,19 @@ export function DividerEditorModal({ value, onChange, onClose, profile, albumInf
         </div>
 
         {/* Resize handles */}
-        <div onMouseDown={e => beginResize(e, 'e')}
+        {!phone && <>
+        <div onPointerDown={e => beginResize(e, 'e')}
           style={{ position:'absolute', right:0, top:'15%', width:5, height:'70%',
             cursor:'ew-resize', zIndex:10 }}/>
-        <div onMouseDown={e => beginResize(e, 's')}
+        <div onPointerDown={e => beginResize(e, 's')}
           style={{ position:'absolute', bottom:0, left:'15%', height:5, width:'70%',
             cursor:'ns-resize', zIndex:10 }}/>
-        <div onMouseDown={e => beginResize(e, 'se')}
+        <div onPointerDown={e => beginResize(e, 'se')}
           style={{ position:'absolute', right:0, bottom:0, width:18, height:18,
             cursor:'se-resize', zIndex:11,
             background:'linear-gradient(135deg, transparent 50%, rgba(255,255,255,0.15) 50%)',
             borderRadius:'0 0 12px 0' }}/>
+        </>}
       </div>
     </>,
     document.body,

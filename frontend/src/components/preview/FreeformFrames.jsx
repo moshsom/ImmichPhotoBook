@@ -52,7 +52,7 @@ export default function FreeformFrames({items,pw,ph,profile,scale,pageNum,index,
     {items.map((entry,i)=>{
       const slot=draft?.index===i?draft.slot:entry.slot
       const r=slotRect(slot,pw,ph,profile,scale,pageNum)
-      return <div key={i} role="button" tabIndex={0} aria-label={t.frame+' '+(i+1)} aria-pressed={index===i}
+      return <div key={i} data-drag role="button" tabIndex={0} aria-label={t.frame+' '+(i+1)} aria-pressed={index===i}
         onFocus={()=>onSelect(i)} onKeyDown={e=>key(e,i)}
         onPointerDown={e=>start(e,i,'move')} {...handlers}
         style={{position:'absolute',left:r.x,top:r.y,width:Math.max(1,r.w),height:Math.max(1,r.h),boxSizing:'border-box',
@@ -66,7 +66,7 @@ export default function FreeformFrames({items,pw,ph,profile,scale,pageNum,index,
       return <div style={{position:'absolute',left:r.x,top:r.y,width:r.w,height:r.h,pointerEvents:'none',zIndex:items.length+2}}>
         {handles.map(handle=>{
           const [x,y]=positions[handle]
-          return <button key={handle} type="button" aria-label={t.resize+' '+handle} title={t.resize}
+          return <button key={handle} data-drag type="button" aria-label={t.resize+' '+handle} title={t.resize}
             onPointerDown={e=>start(e,index,handle)} onKeyDown={e=>key(e,index,handle)} {...handlers}
             style={{position:'absolute',left:x+'%',top:y+'%',transform:'translate(-50%,-50%)',width:11,height:11,
               border:'1px solid #155d45',background:'#fff',borderRadius:2,padding:0,pointerEvents:'auto',touchAction:'none',

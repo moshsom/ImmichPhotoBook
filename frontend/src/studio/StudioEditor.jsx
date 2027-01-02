@@ -1,3 +1,6 @@
+import { Link } from 'react-router-dom'
+import { usePhone } from '../utils/phone'
+import { usePageGestures, usePullDown } from '../utils/gestures'
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import axios from 'axios'
 import { useLang } from '../i18n.jsx'
@@ -38,6 +41,7 @@ export default function StudioEditor({ id, initial, note = '' }) {
   const [error, setError] = useState('')
   const [saving, setSaving] = useState('saved')
   const [exporting, setExporting] = useState(false)
+  const phone = usePhone(), [open, setOpen] = useState(false)
   const page = draft.pages[index]
 
   const edit = useCallback((update, group) => dispatch({ type: 'edit', update: typeof update === 'function' ? update : d => ({ ...d, ...update }), group, at: Date.now() }), [])
@@ -46,6 +50,7 @@ export default function StudioEditor({ id, initial, note = '' }) {
   const choose = useCallback(target => {
     setSelected(target)
     if (target) setTab({ photo: 'photos', day: 'dates', extra: 'text' }[target.type])
+    setOpen(!!target)
   }, [])
 
   // Save by itself, one request at a time, always ending on the latest version.
@@ -129,11 +134,29 @@ export default function StudioEditor({ id, initial, note = '' }) {
   const strip = useRef(null)
   useEffect(() => { strip.current?.children[index]?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' }) }, [index])
   const photo = selected?.type === 'photo' && page.photos[selected.i]
+  // On a phone the tools live in a panel that comes up from the bottom and the page moves up above it.
+  const close = useCallback(() => { setSelected(null); setOpen(false) }, [])
+  const pinch = useRef(1)
+  const gestures = usePageGestures({
+    onSwipe: turn => { const to = index + turn; if (to >= 0 && to < draft.pages.length) { setIndex(to); setSelected(null) } },
+    onPinch: ratio => {
+      if (!photo) return
+      if (!ratio) { pinch.current = photo.zoom || 1; return }
+      setPhoto(selected.i, { zoom: Math.min(3, Math.max(1, Math.round(pinch.current * ratio * 100) / 100)) }, 'zoom')
+    },
+  })
+  const pull = usePullDown(close)
+  useEffect(() => {
+    if (!phone || !status || exporting) return
+    const timer = setTimeout(() => setStatus(''), 7000)
+    return () => clearTimeout(timer)
+  }, [phone, status, exporting])
   const shared = { s, lang, draft, index, page, edit, editPage, selected, setSelected, setPhoto, setExtra, removeExtra, addExtra, setTab, setStatus, setError }
 
   return (
-    <div className="studio">
+    <div className="studio immersive">
       <div className="studio-bar">
+        {phone && <Link className="icon-btn" to="/" aria-label={t.mobile.home}><Icon name="left" size={22}/></Link>}
         <input className="studio-name" aria-label={s.projectName} maxLength={100} defaultValue={draft.name} key={draft.name} onBlur={e => { const name = e.target.value.trim(); if (name && name !== draft.name) edit({ name }); else e.target.value = draft.name }} onKeyDown={e => e.key === 'Enter' && e.currentTarget.blur()}/>
         <span className="studio-saved" role="status">{saving === 'error' ? <button className="btn btn-sm btn-danger" onClick={save}>{s.saveRetry}</button> : s[saving]}</span>
         <button className="icon-btn" aria-label={s.undo} title={s.undo} disabled={!history.past.length} onClick={() => dispatch({ type: 'undo' })}><Icon name="undo"/></button>
@@ -143,31 +166,34 @@ export default function StudioEditor({ id, initial, note = '' }) {
       {(status || error) && <div className={`studio-note${error ? ' bad' : ''}`} role={error ? 'alert' : 'status'}><span>{error || status}</span>{!error && status === s.neverDone && <button className="btn btn-sm" onClick={() => { dispatch({ type: 'undo' }); setStatus('') }}>{s.undo}</button>}<button className="icon-btn" aria-label={t.shell.dismiss} onClick={() => { setStatus(''); setError('') }}><Icon name="close" size={16}/></button></div>}
       <div className="studio-body">
         <section className="studio-stage" aria-label={pageName(index)}>
-          <div className="studio-page"><StudioCanvas draft={draft} index={index} selected={selected} onSelect={choose} onPhoto={setPhoto} onExtra={setExtra} label={pageName(index)}
+          <div className="studio-page" {...gestures}><StudioCanvas draft={draft} index={index} selected={selected} onSelect={choose} onPhoto={setPhoto} onExtra={setExtra} label={pageName(index)}
             labels={{ photo: s.photoN, extra: s.textItem, day: date => new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(date + 'T00:00:00Z')) }}/></div>
+          <div className={`studio-dock${draft.pages.length > 1 ? '' : ' single'}`}>
           <div className="studio-foot">
-            {draft.pages.length > 1 && <button className="icon-btn" aria-label={s.previous} disabled={!index} onClick={() => go(index - 1)}><Icon name="left"/></button>}
+            {draft.pages.length > 1 && <button className="icon-btn turn" aria-label={s.previous} disabled={!index} onClick={() => go(index - 1)}><Icon name="left"/></button>}
             <strong>{pageName(index)}</strong>
-            {draft.pages.length > 1 && <button className="icon-btn" aria-label={s.next} disabled={index === draft.pages.length - 1} onClick={() => go(index + 1)}><Icon name="right"/></button>}
-            <button className="btn" onClick={() => { edit(d => ({ ...d, pages: shufflePage(d, index) })); setSelected(null) }}><Icon name="shuffle"/>{s.shuffle}</button>
+            {draft.pages.length > 1 && <button className="icon-btn turn" aria-label={s.next} disabled={index === draft.pages.length - 1} onClick={() => go(index + 1)}><Icon name="right"/></button>}
+            <button className="btn" aria-label={s.shuffle} onClick={() => { edit(d => ({ ...d, pages: shufflePage(d, index) })); setSelected(null) }}><Icon name="shuffle"/><span className="label">{s.shuffle}</span></button>
           </div>
           {draft.pages.length > 1 && <nav ref={strip} className="studio-strip" aria-label={s.pages}>
             {draft.pages.map((_, i) => <button key={i} aria-current={i === index ? 'page' : undefined} onClick={() => go(i)}><PageThumb draft={draft} index={i}/><span>{calendar && i ? pageName(i).slice(0, 3) : pageName(i)}</span></button>)}
           </nav>}
+          </div>
         </section>
-        <aside className="studio-panel">
+        <aside className={`studio-panel${open || photo ? ' open' : ''}`} {...(phone ? pull : {})}>
           {photo ? <SwapPanel key={`${index}:${selected.i}`} {...shared}/> : <>
           <div className="studio-tabs" role="tablist">
-            {tabs.map(([key, icon]) => <button key={key} role="tab" aria-selected={tab === key} onClick={() => setTab(key)}><Icon name={icon} size={20}/>{s.tabs[key]}</button>)}
+            {tabs.map(([key, icon]) => <button key={key} role="tab" aria-selected={tab === key && (!phone || open)} onClick={() => { if (phone) { if (open && tab === key) { close(); return } setSelected(null); setOpen(true) } setTab(key) }}><Icon name={icon} size={20}/>{s.tabs[key]}</button>)}
           </div>
-          <div className="studio-tab" role="tabpanel" aria-label={s.tabs[tab]}>
+          {(!phone || open) && <div className="studio-tab" role="tabpanel" aria-label={s.tabs[tab]}>
+            {phone && <div className="swap-head grip"><h2>{s.tabs[tab]}</h2><button type="button" className="quiet strong" onClick={close}>{s.done}</button></div>}
             {tab === 'look' && <LookTab {...shared}/>}
             {tab === 'layout' && <LayoutTab {...shared}/>}
             {tab === 'photos' && <PhotosTab {...shared}/>}
             {tab === 'text' && <TextTab {...shared}/>}
             {tab === 'dates' && <DatesTab {...shared}/>}
             {tab === 'details' && <DetailsTab {...shared} go={go}/>}
-          </div></>}
+          </div>}</>}
         </aside>
       </div>
     </div>

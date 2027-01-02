@@ -11,8 +11,8 @@ export default function LayoutPickerDropdown({ allPageTypes, currentId, profile,
   useEffect(() => {
     if (!open) return
     const close = e => { if (!ref.current?.contains(e.target)) setOpen(false) }
-    document.addEventListener('mousedown', close)
-    return () => document.removeEventListener('mousedown', close)
+    document.addEventListener('pointerdown', close)
+    return () => document.removeEventListener('pointerdown', close)
   }, [open])
 
   const [pw, ph] = getPageDims(profile)
@@ -47,7 +47,7 @@ export default function LayoutPickerDropdown({ allPageTypes, currentId, profile,
       </button>
 
       {open && (
-        <div
+        <div className="layout-list"
           data-no-page-nav="1"
           onWheel={e=>e.stopPropagation()}
           style={{

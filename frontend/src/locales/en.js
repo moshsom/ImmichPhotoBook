@@ -740,7 +740,7 @@ export default {
     coverSeconda:         'Inside front',
     coverTerza:           'Inside back',
     coverSpineEstimated:  (mm) => `estimated spine ${mm} mm`,
-    coverClickToEdit:     'Click page to edit',
+    coverClickToEdit:     'Tap or click the page to edit it',
     singlePageTitle:      'Single page',
     spreadTitle:          'Spread',
 
@@ -1263,6 +1263,13 @@ export default {
   },
 
   // ── Studio shell and guided flow ────────────────────────────────────────────
+  mobile: {
+    home: 'Home', more: 'More', done: 'Done', style: 'Style', page: 'This page', book: 'Book',
+    swap: 'Swap with another photo', swapHint: 'Tap the photo to swap it with.', cancel: 'Cancel', move: 'Move and zoom', change: 'Change photo',
+    removeBadge: 'Hide place and date', resize: 'Resize photos', resizeDone: 'Done resizing', earlier: 'Move page earlier', later: 'Move page later', addPage: 'Add a page after this one', removePage: 'Delete this page',
+    photos: 'See all photos', rearrange: 'Rearrange photos', saveCopy: 'Save project', open: 'Open a saved project', lock: 'Lock this design', unlock: 'Unlock this design',
+    cropHint: 'Drag the photo to move it. Pinch or use the slider to zoom.', reset: 'Reset', text: 'Caption text', removeText: 'Remove caption', coverHint: 'Drag to move. Tap an item to change it.',
+  },
   shell: {
     cards: 'Cards', prints: 'Prints',
     books: 'Photo books', calendars: 'Calendars', editor: 'Open draft', formats: 'Print formats', settings: 'Settings',

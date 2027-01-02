@@ -322,18 +322,6 @@ input[type=checkbox], input[type=radio], input[type=range], progress { accent-co
 .keep-label .short { display: none; }
 @media (max-width: 1439px) { .editor-bar .flow-steps { display: none; } }
 @media (max-width: 1100px) { .editor-bar .label { display: none; } .editor-bar .btn:not(.keep-label) { padding-inline: 11px; } }
-@media (max-width: 860px) {
-  .editor-bar { padding: 6px 8px 6px 14px; gap: 4px; }
-  .editor-bar .btn { min-height: 44px; }
-  .editor-bar .wide-only, .keep-label .long { display: none; }
-  .keep-label .short { display: inline; }
-  .editor-foot { padding: 4px; gap: 0; }
-  .editor-foot .icon-btn { width: 35px; height: 44px; }
-  .editor-foot .wide-only { display: none; }
-  .editor-group .page-label { min-width: 78px; font-size: 13px; }
-  .editor-side, .editor-side.right { position: absolute; z-index: 45; top: 0; bottom: 0; left: 0; width: min(82vw, 300px); box-shadow: var(--shadow-lg); }
-  .editor-side.right { left: auto; right: 0; }
-}
 
 /* ── Dialogs built with inline widths must still fit a phone ── */
 [data-dialog] { max-width: calc(100vw - 24px); }
@@ -389,3 +377,90 @@ div:hover > .slot-menu-btn, .slot-menu-btn:focus-visible { opacity: 1; }
 .w-full { width: 100%; }
 .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 
+
+/* ── Phone (class set by utils/phone.js) ── */
+[data-drag] { touch-action: none; user-select: none; -webkit-user-select: none; }
+.phone { -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
+/* Below 16px an iPhone zooms the whole page when a field is tapped. */
+.phone :is(input:not([type=range], [type=checkbox], [type=radio], [type=color]), select, textarea) { font-size: 16px !important; }
+.phone .app-shell:has(.immersive) > :is(.site-header, .notice) { display: none; }
+.phone .app-shell:has(.immersive) { padding-top: env(safe-area-inset-top); }
+.phone .icon-btn { width: 44px; height: 44px; flex-shrink: 0; }
+.phone .notice .icon-btn { width: 40px; height: 40px; }
+.phone .brand { display: flex; align-items: center; min-height: 44px; }
+.phone .editor-bar { gap: 0; padding: 4px 10px 4px 4px; }
+.phone .editor-bar .btn { min-height: 44px; margin-left: 6px; }
+.phone .keep-label .long { display: none; }
+.phone .keep-label .short { display: inline; }
+.phone .editor-dock { display: flex; align-items: center; flex-shrink: 0; padding: 4px 4px calc(4px + env(safe-area-inset-bottom)); background: var(--bg); border-top: 1px solid var(--border); }
+.phone .editor-dock > button { flex: 0 0 62px; min-height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border: 0; border-radius: var(--radius); background: none; font-size: 11px; color: var(--text2); cursor: pointer; }
+.phone .editor-dock > [aria-pressed=true] { color: var(--accent); background: var(--accent-soft); }
+.phone .editor-dock > :disabled { opacity: .4; }
+.phone .editor-dock .editor-group { flex: 1; justify-content: center; gap: 0; }
+.phone .editor-dock .page-label { min-width: 62px; font-size: 14px; line-height: 1.2; }
+.phone .page-guides { display: none; }
+.phone .slot-menu-btn { display: none; }
+.phone .page-tools { flex-wrap: nowrap; justify-content: safe center; width: calc(100vw - 16px); overflow-x: auto; padding: 2px; scrollbar-width: none; touch-action: pan-x; }
+.phone .page-tools > * { flex-shrink: 0 !important; white-space: nowrap; }
+.phone .page-tools .btn { min-height: 44px; padding-inline: 14px !important; border-radius: 99px; font-size: 13px !important; }
+.phone .page-tools-panel, .phone .layout-list { position: fixed !important; z-index: 60 !important; inset: auto 0 0 !important; height: auto !important; max-width: none; max-height: 60dvh !important; margin: 0 !important; padding: 18px 14px calc(18px + env(safe-area-inset-bottom)) !important; overflow-y: auto; white-space: normal; border: 0 !important; border-radius: 20px 20px 0 0 !important; box-shadow: var(--shadow-lg) !important; resize: none !important; touch-action: pan-y; }
+.phone .page-tools-panel .btn { border-radius: 12px; }
+.phone .layout-list > div { min-height: 52px; }
+.swap-hint { display: flex; align-items: center; justify-content: center; gap: 4px; margin-bottom: 8px; font-weight: 550; color: var(--accent); }
+.swap-hint .quiet { margin: 0; }
+.rows .danger { color: var(--danger); }
+.rows :disabled { opacity: .4; cursor: default; }
+.sheet .rows { margin-top: 0; }
+.phone .sheet-body { padding-inline: 16px; }
+.side-scrim { position: absolute; inset: 0; z-index: 44; border: 0; background: var(--scrim); }
+.side-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 8px 4px 18px; }
+.side-head h2 { font-size: 20px; }
+.side-head .quiet { margin: 0; }
+.phone .editor-side, .phone .editor-side.right { position: absolute; z-index: 45; inset: auto 0 0; width: auto; height: 78%; border: 0; border-radius: 20px 20px 0 0; box-shadow: var(--shadow-lg); overflow: hidden; }
+.phone .editor-pages { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-content: start; gap: 6px; }
+.phone .page-thumb-item { flex-direction: column; gap: 6px; margin: 0; padding: 8px 4px; text-align: center; }
+.phone .page-thumb-item > div { flex: none !important; width: 100%; }
+.phone .page-num { display: none; }
+.phone .editor-side.right button { min-height: 40px !important; }
+.phone .editor-side.right > :last-child { display: none; }
+.phone .full-modal { inset: 0 !important; width: auto !important; max-height: none !important; transform: none !important; border: 0 !important; border-radius: 0 !important; }
+.phone .full-modal > :first-child { padding: 8px 12px !important; gap: 8px !important; }
+.phone .full-modal > :first-child button { min-height: 44px; min-width: 44px; }
+.phone .full-modal > :nth-child(2) { padding: 12px 16px 32px !important; }
+.phone .full-modal-tabs { order: 1; flex-basis: 100%; overflow-x: auto; }
+.phone .full-modal-tabs button { flex: 1 0 auto; white-space: nowrap; }
+.phone .divider-editor { flex-direction: column; align-items: stretch !important; }
+.phone .divider-editor > * { width: 100% !important; max-width: 560px; }
+.phone .designer-overlay { padding: 0; }
+.phone .designer-modal { height: 100%; max-height: none; border: 0; border-radius: 0; }
+.phone .designer-footer { padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
+.phone .designer-footer > span { flex-basis: 100%; }
+.phone .designer-footer .btn { flex: 1; min-height: 48px; }
+.phone [data-dialog] .btn { min-height: 44px; }
+.phone [data-drag]:is(button, [style*="9px"])::after { content: ''; position: absolute; inset: -16px; }
+.crop-bar { position: fixed; z-index: 9900; inset: auto 0 0; display: grid; gap: 12px; padding: 16px 18px calc(16px + env(safe-area-inset-bottom)); border-radius: 20px 20px 0 0; background: var(--bg); box-shadow: 0 -1px 0 var(--border), var(--shadow-lg); animation: lift 220ms ease; }
+.crop-bar p { font-size: 14px; color: var(--text2); text-align: center; }
+.crop-bar input { width: 100%; min-height: 32px; accent-color: var(--accent); }
+.crop-bar div { display: flex; gap: 10px; }
+.crop-bar .btn { flex: 1; min-height: 48px; }
+.caption-top { padding: 6px 8px 8px 16px; }
+.caption-top > div { display: flex; align-items: center; }
+.caption-top h2 { flex: 1; font-size: 18px; }
+.caption-top .quiet { margin: 0; padding-inline: 10px; }
+.caption-top textarea { width: calc(100% - 8px); padding: 10px 12px; border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--bg); line-height: 1.4; resize: none; user-select: text; -webkit-user-select: text; }
+.phone .caption-tools { flex-wrap: nowrap !important; gap: 8px !important; overflow-x: auto; border-top: 1px solid var(--border); scrollbar-width: none; }
+.phone .caption-tools > * { flex-shrink: 0 !important; }
+.phone .caption-tools :is(button, select, input[type=number]) { min-width: 40px; height: 40px !important; }
+.phone .caption-tools > :is(button[title^="#"], input[type=color]) { min-width: 34px; height: 34px !important; }
+.phone .caption-tools select { max-width: 130px !important; }
+.phone .caption-tools > :first-child, .phone .caption-tools > :first-child + div, .phone .caption-tools > :last-child > :last-child { display: none !important; }
+.phone .toast { right: 16px; left: 16px; bottom: calc(76px + env(safe-area-inset-bottom)); }
+.phone .hero { gap: 28px; padding: 28px 0 40px; }
+.phone .hero p { margin: 14px 0 22px; }
+.phone .hero-actions .btn { flex: 1 1 auto; padding-inline: 14px; }
+@media (max-width: 640px) { .phone .section-title { font-size: 21px; margin-bottom: 14px; } }
+.phone :is([data-dialog], .designer-header) button { min-width: 44px; min-height: 44px; }
+.phone .full-modal .divider-editor button { min-height: 36px; }
+.phone [data-dialog] [style*="minmax(110px"] { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+.phone .sheet { max-height: 94dvh; }
+.phone .sheet .rows button { min-height: 48px; }
