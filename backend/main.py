@@ -1486,11 +1486,11 @@ def _valid_day(value):
 async def list_people():
     """Named people with their birthdays. An empty list is normal; reason says when access is missing."""
     try:
-        return {"people": people_store.tidy_people(await ic.get_people()), "reason": ""}
+        return {"people": people_store.tidy_people(await ic.get_people()), "groups": people_store.recent_groups(), "reason": ""}
     except Exception as e:
         denied = getattr(getattr(e, "response", None), "status_code", 0) in (401, 403)
         logger.warning("Could not read people: %s", type(e).__name__)
-        return {"people": [], "reason": "permission" if denied else "unavailable"}
+        return {"people": [], "groups": [], "reason": "permission" if denied else "unavailable"}
 
 @app.get("/api/people/{person_id}/thumb")
 async def person_thumb(person_id: str):
@@ -1503,26 +1503,43 @@ async def person_thumb(person_id: str):
 
 class PeopleAlbumRequest(BaseModel):
     people: list[PersonID] = Field(min_length=1, max_length=12)
+    together_with: list[PersonID] = Field(default_factory=list, max_length=12)
     name: str = Field(min_length=1, max_length=200)
     first: Day | None = None
     last: Day | None = None
 
 @app.post("/api/people-album")
 async def people_album(req: PeopleAlbumRequest, _rl: None = Depends(rl_browse)):
-    """The photos of some people, from a period, as an album the rest of the app can read."""
+    """The photos of some people, from a period, as an album the rest of the app can read.
+
+    With together_with, every photo shows at least one person from each side.
+    """
     first, last = _valid_day(req.first), _valid_day(req.last)
     after, before = people_store.search_window(first, last)
     people = list(dict.fromkeys(req.people))
+    others = [p for p in dict.fromkeys(req.together_with) if p not in people]
+    # Shared photos can be far back, so look further before comparing.
+    limit, gate = 20000 if others else 5000, asyncio.Semaphore(6)
+
+    async def photos_of(person):
+        async with gate:
+            return await ic.find_assets(person_id=person, after=after, before=before, limit=limit)
+
     try:
-        found = await asyncio.gather(*[ic.find_assets(person_id=p, after=after, before=before, limit=5000) for p in people])
+        found = await asyncio.gather(*[photos_of(p) for p in people + others])
     except Exception as e:
         logger.exception("Could not search photos of people")
         raise HTTPException(502, "Could not read the photos") from e
     never = people_store.never_used()
-    assets = people_store.gather([people_store.usable(rows, first, last, never) for rows in found], shortlist)
+    found = [people_store.usable(rows, first, last, never) for rows in found]
+    if others:
+        found = people_store.together(found[:len(people)], found[len(people):])
+    assets = people_store.gather(found, shortlist)
     if not assets:
         raise HTTPException(422, "No photos of these people")
-    return people_store.save_album(req.name.strip() or "People", people, assets)
+    if others:
+        people_store.remember_group(people, others)
+    return people_store.save_album(req.name.strip() or "People", people + others, assets)
 
 class BirthdayPhotosRequest(BaseModel):
     people: list[PersonID] = Field(min_length=1, max_length=60)

@@ -1314,6 +1314,8 @@ export default {
     nobody: { empty: 'Nessuno ha ancora un nome. Dai un nome alle persone in Immich e le troverai qui.', unavailable: 'Impossibile leggere le persone da Immich. Puoi iniziare dagli album.', permission: 'La chiave API di Immich non può leggere le persone. Abilita person.read e face.read per la chiave in Immich, oppure inizia dagli album.' },
     birthdays: (n) => n === 1 ? '1 compleanno' : `${n} compleanni`, addBirthdays: 'Aggiungi i compleanni', makingHint: 'Con una raccolta grande può servire un minuto.',
     wider: 'C’erano poche foto degli ultimi 12 mesi, quindi abbiamo usato anche quelle precedenti.', noPhotos: 'Non ci sono foto di queste persone in quel periodo. Scegli un altro periodo.',
+    groups: 'Già usati', pair: (a, b) => `${a} con ${b}`, togetherTitle: 'Solo foto insieme a', togetherHint: 'Facoltativo. Scegli per esempio i nonni: in ogni foto ci sarà almeno uno di loro.',
+    noTogether: 'Non ci sono foto che li ritraggono insieme in quel periodo. Scegli un altro periodo.', fewTogether: (n) => n === 1 ? 'Abbiamo trovato solo una foto che li ritrae insieme.' : `Abbiamo trovato solo ${n} foto che li ritraggono insieme.`,
     neverTitle: 'Foto che non usi mai', neverText: 'Queste foto sono escluse da tutto ciò che crei qui. Sono ancora nella tua raccolta.', useAgain: 'Usa di nuovo', neverFailed: 'Impossibile modificare. Riprova.',
   },
   studio: {

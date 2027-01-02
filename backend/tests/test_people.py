@@ -38,6 +38,12 @@ class TidyTest(unittest.TestCase):
         self.assertEqual(len(chosen), 240)
         self.assertEqual(len(chosen & {a["id"] for a in few}), 30)
 
+    def test_together_needs_someone_from_each_side(self):
+        # p1 both grandparents only, p2 child with nan, p3 child with pop, p4 both children only
+        kid, baby, nan, pop = [asset(2), asset(3), asset(4)], [asset(4)], [asset(1), asset(2)], [asset(1), asset(3)]
+        self.assertEqual([a["id"] for a in people.gather(people.together([kid, baby], [nan, pop]), shortlist)], ["p2", "p3"])
+        self.assertEqual(people.gather(people.together([baby], [nan, pop]), shortlist), [])
+
     def test_shared_moments_are_kept_first(self):
         both = [asset(50), asset(51)]
         chosen = people.gather([[asset(i) for i in range(50)] + both, [asset(i) for i in range(100, 150)] + both], shortlist, 20)
@@ -48,7 +54,7 @@ class StoreTest(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
-        for name, value in (("PEOPLE_DIR", Path(folder.name) / "albums"), ("NEVER_PATH", Path(folder.name) / "never.json")):
+        for name, value in (("PEOPLE_DIR", Path(folder.name) / "albums"), ("NEVER_PATH", Path(folder.name) / "never.json"), ("GROUPS_PATH", Path(folder.name) / "groups.json")):
             p = patch.object(people, name, value)
             p.start()
             self.addCleanup(p.stop)
@@ -59,6 +65,15 @@ class StoreTest(unittest.TestCase):
         self.assertEqual([a["id"] for a in people.without_never([asset(1), asset(3)])], ["p3"])
         people.set_never("p1", False)
         self.assertEqual(people.never_used(), ["p2"])
+
+    def test_used_combinations_are_offered_again_once_each(self):
+        people.remember_group(["kid"], ["nan", "pop"]); people.remember_group(["kid"], ["dad"]); people.remember_group(["pop", "nan"], ["kid"])
+        self.assertEqual(people.recent_groups(), [{"people": ["pop", "nan"], "with": ["kid"]}, {"people": ["kid"], "with": ["dad"]}])
+        for i in range(9):
+            people.remember_group(["kid"], [f"x{i}"])
+        self.assertEqual(len(people.recent_groups()), 6)
+        people.GROUPS_PATH.write_text('[{"people": ["../x"], "with": ["kid"]}]')
+        self.assertEqual(people.recent_groups(), [])
 
     def test_people_album_reads_like_any_album_and_ids_cannot_escape(self):
         made = people.save_album("Ann & Bo", [A, B], [asset(1), asset(2, isFavorite=True)])

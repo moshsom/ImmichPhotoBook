@@ -1314,6 +1314,8 @@ export default {
     nobody: { empty: 'No one has a name yet. Name people in Immich and they appear here.', unavailable: 'Could not read people from Immich. You can start from albums.', permission: 'The Immich API key is not allowed to read people. Allow person.read and face.read for the key in Immich, or start from albums.' },
     birthdays: (n) => n === 1 ? '1 birthday' : `${n} birthdays`, addBirthdays: 'Add birthdays', makingHint: 'This can take a minute with a large library.',
     wider: 'There were only a few photos from the last 12 months, so we used earlier ones too.', noPhotos: 'There are no photos of these people from that time. Choose another period.',
+    groups: 'Used before', pair: (a, b) => `${a} with ${b}`, togetherTitle: 'Only photos together with', togetherHint: 'Optional. Choose the grandparents, for example, and every photo will include at least one of them.',
+    noTogether: 'There are no photos of them together from that time. Choose another period.', fewTogether: (n) => n === 1 ? 'We found only 1 photo of them together.' : `We found only ${n} photos of them together.`,
     neverTitle: 'Photos you never use', neverText: 'These photos are left out of everything you make here. They are still in your library.', useAgain: 'Use again', neverFailed: 'Could not change this. Try again.',
   },
   studio: {

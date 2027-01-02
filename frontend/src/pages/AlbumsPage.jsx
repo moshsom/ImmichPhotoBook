@@ -403,7 +403,7 @@ export default function AlbumsPage() {
   const source = usePhotoSource()
   const [resolving, setResolving]         = useState(false)
   const [sourceError, setSourceError]     = useState('')
-  const [wider, setWider]                 = useState(false)
+  const [sourceNote, setSourceNote]       = useState('')
   const [showConfig, setShowConfig]       = useState(false)
   const [genConfig, setGenConfig]         = useState(loadConfig)
 
@@ -439,11 +439,11 @@ export default function AlbumsPage() {
   const useSource = async () => {
     setResolving(true); setSourceError('')
     try {
-      const { albums: from, wider } = await source.resolve(24)
+      const { albums: from, note } = await source.resolve(24)
       const ids = from.map(al => al.id)
       if (ids.join() !== selectedAlbums.join()) setAiSelected(null)
-      setAlbums(from); setSelectedAlbums(ids); setWider(wider); goTo('style')
-    } catch (e) { setSourceError(e.response?.status === 422 ? t.source.noPhotos : t.studio.makeError) } finally { setResolving(false) }
+      setAlbums(from); setSelectedAlbums(ids); setSourceNote(note); goTo('style')
+    } catch (e) { setSourceError(e.response?.status === 422 ? source.noneText : t.studio.makeError) } finally { setResolving(false) }
   }
 
   const cancelGenerate = () => {
@@ -648,7 +648,7 @@ export default function AlbumsPage() {
       </div>
       {source.ready && <div className="fine-bar"><div className="fine-bar-in">
         <ChosenFaces source={source}/>
-        <div className="what" aria-live="polite"><strong>{source.names.join(', ')}</strong>
+        <div className="what" aria-live="polite"><strong>{source.label}</strong>
           <span>{source.mode === 'people' ? t.source[source.when] || source.when : c.selected(source.chosenAlbums.length, source.chosenAlbums.reduce((n, al) => n + (al.assetCount || 0), 0))}</span></div>
         <button className="btn btn-primary" disabled={resolving} onClick={useSource}>{resolving && <span className="spinner"/>}{c.continue}</button>
       </div></div>}
@@ -659,7 +659,7 @@ export default function AlbumsPage() {
     <div className="create-page">
       <header className="page-header">
         <FlowSteps current="style" onStep={{ photos: generating ? null : () => goTo('photos') }}/>
-        <h1>{c.styleTitle}</h1><p>{c.styleHint}</p>{wider && <p role="status">{t.source.wider}</p>}
+        <h1>{c.styleTitle}</h1><p>{c.styleHint}</p>{sourceNote && <p role="status">{sourceNote}</p>}
       </header>
       <div className="page-body">
         <section className="choice-section">

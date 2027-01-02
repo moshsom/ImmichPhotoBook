@@ -100,3 +100,6 @@ The quiet style of these screens is in `frontend/src/components/fine.css`. The o
 - Book editor: Pages, Style and More at the bottom. Tapping a photo opens its actions, including swapping two photos by tapping. Frame handles appear after "Resize photos". Captions are typed in a panel at the top so the keyboard does not cover them.
 - All drag handles use pointer events, so they work with a finger, a pen or a mouse. Mark anything draggable with `data-drag` so it does not turn the page.
 - The home screen icon opens the normal browser (`display: browser`): a PDF download is unreliable in an iPhone's full-screen web app mode. Checked in Chromium with phone emulation and touch events, not in Safari on a real iPhone.
+
+### Photos of people together
+"Only photos together with" takes a second set of people. Every photo then shows at least one person from each side, for example a grandchild with either grandparent. `/api/people-album` takes them as `together_with`. Used combinations are kept in `/data/people_groups.json` (the last six) and offered as one-tap choices; photos are searched again each time.

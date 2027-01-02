@@ -22,7 +22,6 @@ export default function StudioSetup({ kind, busy, error, onMake }) {
   const suggested = kind === 'calendar' && people ? coverNames(source.names) : ''
   const title = words ?? suggested
   const dates = kind === 'calendar' && validYear ? birthdaysFor(source.people || [], Number(year), lang) : []
-  const listed = new Intl.ListFormat(lang, { type: 'conjunction' }).format(source.names.length > 4 ? [...source.names.slice(0, 3), f.more(source.names.length - 3)] : source.names)
 
   const make = () => {
     const text = kind === 'card' ? { title: s.occasions[occasion].title, message: s.occasions[occasion].message, signature: title } : { title }
@@ -46,7 +45,7 @@ export default function StudioSetup({ kind, busy, error, onMake }) {
       </div>
       {source.ready && <div className="fine-bar"><div className="fine-bar-in">
         <ChosenFaces source={source}/>
-        <div className="what" aria-live="polite"><strong>{listed}</strong><span>{summary}</span></div>
+        <div className="what" aria-live="polite"><strong>{source.label}</strong><span>{summary}</span></div>
         <button type="button" className="quiet" onClick={() => setDetails(true)}>{f.details}</button>
         <button type="button" className="btn btn-primary" disabled={!!busy || !validYear} onClick={make}>{k.make}</button>
       </div></div>}

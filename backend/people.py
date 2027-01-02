@@ -12,6 +12,7 @@ from pathlib import Path
 
 PEOPLE_DIR = Path("/data/people_albums")
 NEVER_PATH = Path("/data/never_use.json")
+GROUPS_PATH = Path("/data/people_groups.json")
 PREFIX = "people_"
 ID = re.compile(r"^[A-Za-z0-9_-]{1,128}$")
 KEEP = ("id", "type", "originalFileName", "localDateTime", "fileCreatedAt", "isFavorite", "description", "checksum", "thumbhash")
@@ -107,6 +108,27 @@ def gather(found, shortlist, limit=240):
             picked.update({a["id"]: a for a in shortlist([a for a in marked.values() if a["id"] not in picked], room)})
         chosen = list(picked.values())
     return sorted(chosen, key=lambda a: (day_of(a), a["id"]))
+
+
+def together(mine, others):
+    """Keep only photos that show at least one person from each side."""
+    shared = {a["id"] for rows in mine for a in rows} & {a["id"] for rows in others for a in rows}
+    return [[a for a in rows if a["id"] in shared] for rows in [*mine, *others]]
+
+
+def recent_groups():
+    """Combinations such as the children with their grandparents, newest first, to offer again."""
+    try:
+        return [g for g in json.loads(GROUPS_PATH.read_text())
+                if all(g[k] and all(isinstance(x, str) and ID.match(x) for x in g[k]) for k in ("people", "with"))]
+    except (OSError, ValueError, TypeError, KeyError):
+        return []
+
+
+def remember_group(people_ids, with_ids, keep=6):
+    with _lock:
+        same = lambda g: {frozenset(g["people"]), frozenset(g["with"])} == {frozenset(people_ids), frozenset(with_ids)}
+        _write(GROUPS_PATH, [{"people": people_ids, "with": with_ids}, *[g for g in recent_groups() if not same(g)]][:keep])
 
 
 def save_album(name, people_ids, assets):

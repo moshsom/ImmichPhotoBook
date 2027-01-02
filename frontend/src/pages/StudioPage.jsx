@@ -46,7 +46,7 @@ export default function StudioPage({ kind }) {
   const make = async ({ source, values, occasion, birthdays }) => {
     setBusy(s.making); setError('')
     try {
-      const { albums, people, wider } = await source.resolve(kind === 'calendar' ? 24 : 1)
+      const { albums, people, note } = await source.resolve(kind === 'calendar' ? 24 : 1)
       const close = birthdays.length ? axios.post('/api/birthday-photos', { people: birthdays.slice(0, 60).map(p => p.id) }).then(r => r.data).catch(() => ({})) : {}
       const [picked, faces] = await Promise.all([axios.post('/api/photo-pick', { album_ids: albums.map(a => a.id) }), close, loadFonts()])
       const { photos, palette } = picked.data
@@ -54,9 +54,9 @@ export default function StudioPage({ kind }) {
       const designed = autoDesign(newDraft(kind, { ...values, language: lang, week_start: lang === 'it' ? 'monday' : 'sunday', pool: photos, palette, people, ...(look ? { look } : {}) }))
       const draft = birthdays.length ? addBirthdays(designed, birthdays, faces) : designed
       const { data } = await axios.post('/api/calendars', draft)
-      setProject({ id: data.id, draft, note: wider ? t.source.wider : '' })
+      setProject({ id: data.id, draft, note })
       navigate(`${PATHS[kind]}?project=${data.id}`, { replace: false })
-    } catch (e) { setError(e.response?.status === 422 ? source.mode === 'people' ? t.source.noPhotos : s.noPhotos : s.makeError) } finally { setBusy('') }
+    } catch (e) { setError(e.response?.status === 422 ? source.noneText : s.makeError) } finally { setBusy('') }
   }
 
   if (project && project.id === wanted) return <StudioEditor key={project.id} id={project.id} initial={project.draft} note={project.note}/>
